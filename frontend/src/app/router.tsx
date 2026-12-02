@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 
 import { AppShell } from "../components/layout/AppShell";
 import { DashboardPage } from "../pages/DashboardPage";
+import { IncidentDetailPage } from "../pages/IncidentDetailPage";
 import { IncidentsPage } from "../pages/IncidentsPage";
 import { LiveLogsPage } from "../pages/LiveLogsPage";
 import { LoginPage } from "../pages/LoginPage";
@@ -51,6 +52,7 @@ export function AppRouter() {
           <Route index element={<DashboardPage />} />
           <Route path="logs" element={<LiveLogsPage />} />
           <Route path="incidents" element={<IncidentsPage />} />
+          <Route path="incidents/:id" element={<IncidentDetailPage />} />
           <Route
             path="admin/rules"
             element={

@@ -1,0 +1,327 @@
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { ArrowLeft, CheckCircle2, ShieldCheck } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+
+import { useAuth } from "../app/authContext";
+import { SeverityBadge } from "../components/common/SeverityBadge";
+import { StatusPill } from "../components/common/StatusPill";
+import { api, ApiError } from "../services/api";
+import type { IncidentDetail, IncidentStatus, User } from "../types/soc";
+
+export function IncidentDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { user, isAdmin } = useAuth();
+  const [incident, setIncident] = useState<IncidentDetail | null>(null);
+  const [analysts, setAnalysts] = useState<User[]>([]);
+  const [notes, setNotes] = useState("");
+  const [comment, setComment] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const loadDetail = useCallback(async () => {
+    if (!id) return;
+    try {
+      const data = await api.getIncident(id);
+      setIncident(data);
+      setNotes(data.resolution_notes || "");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load incident.");
+    }
+  }, [id]);
+
+  useEffect(() => {
+    loadDetail();
+    if (isAdmin) {
+      api
+        .listUsers()
+        .then((res) => setAnalysts(Array.isArray(res) ? res : res.results))
+        .catch(() => {});
+    }
+  }, [loadDetail, isAdmin]);
+
+  const handleUpdate = async (payload: {
+    status?: IncidentStatus;
+    assigned_to?: string | null;
+    resolution_notes?: string;
+    comment?: string;
+  }) => {
+    if (!id) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await api.updateIncident(id, payload);
+      setIncident(updated);
+      setNotes(updated.resolution_notes || "");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Update failed.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResolve = async (e: FormEvent) => {
+    e.preventDefault();
+    await handleUpdate({ status: "RESOLVED", resolution_notes: notes });
+  };
+
+  const handleAddComment = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!comment.trim()) return;
+    await handleUpdate({ comment: comment.trim() });
+    setComment("");
+  };
+
+  if (!incident) {
+    return (
+      <div className="space-y-4">
+        <Link to="/incidents" className="inline-flex items-center gap-1.5 text-xs text-cyan-400">
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to Incidents
+        </Link>
+        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">
+          {error || "Loading incident details..."}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <Link
+            to="/incidents"
+            className="inline-flex items-center gap-1.5 text-xs text-cyan-400 hover:underline"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to Incident Queue
+          </Link>
+          <h1 className="text-xl font-semibold text-slate-100">{incident.title}</h1>
+          <p className="text-sm text-slate-400">{incident.description}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <SeverityBadge severity={incident.severity} />
+          <StatusPill status={incident.status} />
+          {incident.status === "OPEN" && user && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleUpdate({ assigned_to: user.id, status: "IN_PROGRESS" })}
+              className="rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+            >
+              Claim Incident
+            </button>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-300">
+          {error}
+        </div>
+      )}
+
+      {/* Metadata & Assignment */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs">
+          <div className="text-slate-400">Source IP</div>
+          <div className="mt-1 font-mono text-sm font-semibold text-slate-100">
+            {incident.source_ip || "Cluster"}
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs">
+          <div className="text-slate-400">Correlated Events</div>
+          <div className="mt-1 font-mono text-sm font-semibold text-slate-100">
+            {incident.event_count}
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs">
+          <div className="text-slate-400">Detected At</div>
+          <div className="mt-1 text-sm font-medium text-slate-100">
+            {new Date(incident.detected_at).toLocaleString()}
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs">
+          <div className="text-slate-400">Assigned Analyst</div>
+          {isAdmin ? (
+            <select
+              value={incident.assigned_to || ""}
+              disabled={saving}
+              onChange={(e) =>
+                handleUpdate({ assigned_to: e.target.value ? e.target.value : null })
+              }
+              className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+            >
+              <option value="">Unassigned</option>
+              {analysts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.username} ({a.role})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="mt-1 text-sm font-medium text-slate-100">
+              {incident.assigned_to_username || "Unassigned"}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Remediation Playbook + Resolution Panel */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-slate-200">
+              Automated Remediation Playbook
+            </h2>
+          </div>
+
+          {incident.remediation ? (
+            <div className="space-y-3 text-xs">
+              <div className="flex flex-wrap gap-2">
+                <span className="rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-300">
+                  {incident.remediation.owasp_category}
+                </span>
+                <span className="rounded-md border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-purple-300">
+                  {incident.remediation.mitre_technique}
+                </span>
+              </div>
+              <p className="text-slate-300">{incident.remediation.summary}</p>
+              <div>
+                <div className="mb-1 font-semibold text-slate-200">Immediate Containment Steps</div>
+                <ul className="list-inside list-disc space-y-1 text-slate-400">
+                  {incident.remediation.immediate_steps.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <div className="mb-1 font-semibold text-slate-200">Long-Term Hardening</div>
+                <ul className="list-inside list-disc space-y-1 text-slate-400">
+                  {incident.remediation.long_term_fixes.map((fix, i) => (
+                    <li key={i}>{fix}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">No remediation playbook linked.</p>
+          )}
+        </div>
+
+        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+          <h2 className="text-sm font-semibold text-slate-200">Response & Resolution</h2>
+          <form onSubmit={handleResolve} className="space-y-3">
+            <textarea
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Document containment actions and root cause findings..."
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs text-slate-100 outline-none focus:border-cyan-500"
+            />
+            <div className="flex flex-wrap gap-2">
+              {incident.status !== "RESOLVED" && (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Mark Resolved
+                </button>
+              )}
+              {incident.status === "RESOLVED" && isAdmin && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleUpdate({ status: "IN_PROGRESS" })}
+                  className="rounded-lg border border-amber-500/40 px-3 py-2 text-xs font-medium text-amber-300"
+                >
+                  Reopen Incident
+                </button>
+              )}
+            </div>
+          </form>
+
+          <form onSubmit={handleAddComment} className="flex gap-2 border-t border-slate-800 pt-4">
+            <input
+              type="text"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Add investigation note to audit log..."
+              className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-cyan-500"
+            />
+            <button
+              type="submit"
+              disabled={saving || !comment.trim()}
+              className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+            >
+              Comment
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {/* Correlated Logs + Audit Trail */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 lg:col-span-2">
+          <h2 className="mb-3 text-sm font-semibold text-slate-200">
+            Correlated Raw Attack Logs ({incident.correlated_logs.length})
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-800 text-slate-400">
+                <tr>
+                  <th className="pb-2">Time</th>
+                  <th className="pb-2">Endpoint</th>
+                  <th className="pb-2">Payload</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {incident.correlated_logs.map((log) => (
+                  <tr key={log.id || log.event_id}>
+                    <td className="whitespace-nowrap py-2 pr-3 font-mono text-slate-400">
+                      {new Date(log.timestamp).toLocaleTimeString()}
+                    </td>
+                    <td className="whitespace-nowrap py-2 pr-3 font-mono text-slate-200">
+                      {log.http_method} {log.target_endpoint}
+                    </td>
+                    <td className="max-w-sm truncate py-2 font-mono text-slate-400">
+                      {log.payload_snippet}
+                    </td>
+                  </tr>
+                ))}
+                {incident.correlated_logs.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="py-4 text-slate-500">
+                      No raw logs attached.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+          <h2 className="mb-3 text-sm font-semibold text-slate-200">Audit Timeline</h2>
+          <div className="space-y-3 text-xs">
+            {incident.audit_logs.map((entry) => (
+              <div key={entry.id} className="border-l-2 border-slate-700 pl-3">
+                <div className="font-semibold text-slate-200">
+                  {entry.action} <span className="text-slate-400">by {entry.actor_username}</span>
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {new Date(entry.created_at).toLocaleString()}
+                </div>
+                <div className="mt-0.5 font-mono text-[11px] text-slate-400">
+                  {JSON.stringify(entry.details)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

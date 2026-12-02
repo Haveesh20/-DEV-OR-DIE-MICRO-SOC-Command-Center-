@@ -1,0 +1,98 @@
+[
+  {
+    "ip": "185.220.101.45",
+    "country": "Germany",
+    "country_code": "DE",
+    "city": "Frankfurt",
+    "lat": 50.1109,
+    "lng": 8.6821
+  },
+  {
+    "ip": "45.155.205.91",
+    "country": "Russia",
+    "country_code": "RU",
+    "city": "Moscow",
+    "lat": 55.7558,
+    "lng": 37.6173
+  },
+  {
+    "ip": "103.149.240.18",
+    "country": "China",
+    "country_code": "CN",
+    "city": "Beijing",
+    "lat": 39.9042,
+    "lng": 116.4074
+  },
+  {
+    "ip": "198.51.100.77",
+    "country": "United States",
+    "country_code": "US",
+    "city": "Ashburn",
+    "lat": 39.0438,
+    "lng": -77.4874
+  },
+  {
+    "ip": "177.54.144.22",
+    "country": "Brazil",
+    "country_code": "BR",
+    "city": "Sao Paulo",
+    "lat": -23.5505,
+    "lng": -46.6333
+  },
+  {
+    "ip": "196.201.214.63",
+    "country": "Nigeria",
+    "country_code": "NG",
+    "city": "Lagos",
+    "lat": 6.5244,
+    "lng": 3.3792
+  },
+  {
+    "ip": "14.139.82.110",
+    "country": "India",
+    "country_code": "IN",
+    "city": "Mumbai",
+    "lat": 19.076,
+    "lng": 72.8777
+  },
+  {
+    "ip": "211.234.109.14",
+    "country": "South Korea",
+    "country_code": "KR",
+    "city": "Seoul",
+    "lat": 37.5665,
+    "lng": 126.978
+  },
+  {
+    "ip": "51.158.112.38",
+    "country": "France",
+    "country_code": "FR",
+    "city": "Paris",
+    "lat": 48.8566,
+    "lng": 2.3522
+  },
+  {
+    "ip": "203.0.113.54",
+    "country": "Australia",
+    "country_code": "AU",
+    "city": "Sydney",
+    "lat": -33.8688,
+    "lng": 151.2093
+  },
+  {
+    "ip": "185.107.56.132",
+    "country": "Netherlands",
+    "country_code": "NL",
+    "city": "Amsterdam",
+    "lat": 52.3676,
+    "lng": 4.9041
+  },
+  {
+    "ip": "190.104.244.8",
+    "country": "Argentina",
+    "country_code": "AR",
+    "city": "Buenos Aires",
+    "lat": -34.6037,
+    "lng": -58.3816
+  }
+]

@@ -31,4 +31,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/health/", health_check, name="health-check"),
     path("api/v1/", include("apps.accounts.urls")),
+    path("api/v1/", include("apps.ingestion.urls")),
+    path("api/v1/", include("apps.detection.urls")),
+    path("api/v1/", include("apps.incidents.urls")),
+    path("api/v1/", include("apps.analytics.urls")),
 ]
