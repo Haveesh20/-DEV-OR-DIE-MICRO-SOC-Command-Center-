@@ -1,0 +1,14 @@
+import os
+
+from .base import *  # noqa: F403
+
+DEBUG = True
+
+# Allow seamless local development & pytest execution without Docker Postgres
+if os.getenv("USE_SQLITE", "True").lower() == "true" and not os.getenv("POSTGRES_HOST"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",  # noqa: F405
+        }
+    }

@@ -1,0 +1,128 @@
+import type {
+  CreateUserPayload,
+  HealthResponse,
+  LoginResponse,
+  User,
+} from "../types/soc";
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
+
+const ACCESS_KEY = "soc_sentinel_access_token";
+const REFRESH_KEY = "soc_sentinel_refresh_token";
+
+export function getStoredTokens() {
+  return {
+    access: localStorage.getItem(ACCESS_KEY),
+    refresh: localStorage.getItem(REFRESH_KEY),
+  };
+}
+
+export function setStoredTokens(access: string, refresh: string) {
+  localStorage.setItem(ACCESS_KEY, access);
+  localStorage.setItem(REFRESH_KEY, refresh);
+}
+
+export function clearStoredTokens() {
+  localStorage.removeItem(ACCESS_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+}
+
+export class ApiError extends Error {
+  status: number;
+  data: unknown;
+
+  constructor(status: number, message: string, data?: unknown) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  const { refresh } = getStoredTokens();
+  if (!refresh) return null;
+
+  const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh }),
+  });
+
+  if (!response.ok) {
+    clearStoredTokens();
+    return null;
+  }
+
+  const data = (await response.json()) as { access: string; refresh?: string };
+  localStorage.setItem(ACCESS_KEY, data.access);
+  if (data.refresh) {
+    localStorage.setItem(REFRESH_KEY, data.refresh);
+  }
+  return data.access;
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  retryOnAuthError = true,
+): Promise<T> {
+  const { access } = getStoredTokens();
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && options.body) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (access) {
+    headers.set("Authorization", `Bearer ${access}`);
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (response.status === 401 && retryOnAuthError) {
+    const newAccess = await refreshAccessToken();
+    if (newAccess) {
+      return request<T>(path, options, false);
+    }
+  }
+
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+
+  if (!response.ok) {
+    const detail =
+      (data && typeof data === "object" && "detail" in data && String(data.detail)) ||
+      `Request failed with status ${response.status}`;
+    throw new ApiError(response.status, detail, data);
+  }
+
+  return data as T;
+}
+
+export const api = {
+  health: () => request<HealthResponse>("/health/", {}, false),
+
+  login: async (username: string, password: string): Promise<LoginResponse> => {
+    const data = await request<LoginResponse>(
+      "/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify({ username, password }),
+      },
+      false,
+    );
+    setStoredTokens(data.access, data.refresh);
+    return data;
+  },
+
+  me: () => request<User>("/auth/me"),
+
+  listUsers: () => request<{ results: User[] } | User[]>("/admin/users"),
+
+  createUser: (payload: CreateUserPayload) =>
+    request<User>("/admin/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+};

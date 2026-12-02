@@ -1,0 +1,10 @@
+import os
+
+from celery import Celery
+
+env = os.getenv("DJANGO_ENV", "dev")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", f"config.settings.{env}")
+
+app = Celery("soc_sentinel")
+app.config_from_object("django.conf:settings", namespace="CELERY")
+app.autodiscover_tasks()
