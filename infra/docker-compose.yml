@@ -93,6 +93,41 @@ services:
         condition: service_healthy
     command: celery -A config worker --loglevel=info
 
+  beat:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: soc-beat
+    env_file:
+      - ../.env
+    environment:
+      POSTGRES_HOST: postgres
+      MONGO_URI: mongodb://mongo:27017
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    volumes:
+      - ../backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: celery -A config beat --loglevel=info
+
+  simulator:
+    build:
+      context: ../simulator
+      dockerfile: Dockerfile
+    container_name: soc-simulator
+    env_file:
+      - ../.env
+    environment:
+      BACKEND_URL: http://backend:8000
+      SIMULATOR_MODE: normal
+    depends_on:
+      - backend
+
   frontend:
     build:
       context: ../frontend

@@ -151,10 +151,31 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
 
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels.layers.InMemoryChannelLayer",
+if os.getenv("CHANNEL_BACKEND", "redis") == "memory":
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
     }
+else:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {
+                "hosts": [REDIS_URL],
+            },
+        }
+    }
+
+CELERY_BEAT_SCHEDULE = {
+    "check-anomaly-spike-every-15s": {
+        "task": "apps.detection.tasks.check_anomaly_spike_task",
+        "schedule": 15.0,
+    },
+    "broadcast-metrics-tick-every-5s": {
+        "task": "apps.analytics.tasks.broadcast_metrics_tick_task",
+        "schedule": 5.0,
+    },
 }
 
 SIMULATOR_API_KEY = os.getenv("SIMULATOR_API_KEY", "dev-simulator-key-change-me")

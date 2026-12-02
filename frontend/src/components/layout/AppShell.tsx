@@ -1,5 +1,7 @@
+import { useCallback, useState } from "react";
 import {
   Activity,
+  AlertOctagon,
   AlertTriangle,
   LayoutDashboard,
   LogOut,
@@ -7,26 +9,45 @@ import {
   Sliders,
   Terminal,
   Users,
+  X,
 } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 
 import { useAuth } from "../../app/authContext";
+import { useSOCWebSocket, type WSEnvelope } from "../../services/websocket";
+import type { AnomalySpikeEvent } from "../../types/soc";
 import { RoleBadge } from "./RoleBadge";
 
 const navItems = [
   { to: "/", label: "Overview", icon: LayoutDashboard, adminOnly: false },
   { to: "/logs", label: "Live Logs", icon: Terminal, adminOnly: false },
   { to: "/incidents", label: "Incidents", icon: AlertTriangle, adminOnly: false },
-  { to: "/admin/rules", label: "Detection Rules", icon: Sliders, adminOnly: true },
+  { to: "/admin/rules", label: "Rules & Simulator", icon: Sliders, adminOnly: true },
   { to: "/admin/users", label: "Users & RBAC", icon: Users, adminOnly: true },
 ];
 
 export function AppShell() {
   const { user, isAdmin, logout } = useAuth();
+  const [spikeAlert, setSpikeAlert] = useState<AnomalySpikeEvent | null>(null);
+
+  const handleGlobalWsEvent = useCallback((msg: WSEnvelope) => {
+    if (msg.event === "anomaly.spike") {
+      setSpikeAlert(msg.data as AnomalySpikeEvent);
+    }
+  }, []);
+
+  const wsStatus = useSOCWebSocket(handleGlobalWsEvent);
+
+  const statusBadge =
+    wsStatus === "connected"
+      ? { dot: "bg-emerald-400", text: "text-emerald-400", label: "Live Stream Connected" }
+      : wsStatus === "connecting"
+        ? { dot: "bg-amber-400", text: "text-amber-400", label: "Connecting Stream..." }
+        : { dot: "bg-slate-500", text: "text-slate-400", label: "Stream Reconnecting" };
 
   return (
     <div className="flex min-h-screen bg-slate-950 text-slate-100">
-      <aside className="flex w-64 flex-col border-r border-slate-800 bg-slate-900/70">
+      <aside className="flex w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-900/70">
         <div className="flex items-center gap-3 border-b border-slate-800 px-5 py-4">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-400">
             <Shield className="h-5 w-5" />
@@ -83,15 +104,35 @@ export function AppShell() {
         </div>
       </aside>
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between border-b border-slate-800 bg-slate-900/40 px-6">
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Activity className="h-4 w-4 text-emerald-400" />
-            <span>System Status:</span>
-            <span className="font-medium text-emerald-400">Phase 1 Auth & Core Ready</span>
+          <div className="flex items-center gap-2.5 text-xs">
+            <Activity className={`h-4 w-4 ${statusBadge.text}`} />
+            <span className={`h-2 w-2 rounded-full ${statusBadge.dot}`} />
+            <span className={`font-medium ${statusBadge.text}`}>{statusBadge.label}</span>
           </div>
           <div className="text-xs text-slate-500">Team Estus — DEV OR DIE</div>
         </header>
+
+        {spikeAlert && (
+          <div className="flex items-center justify-between border-b border-rose-500/40 bg-rose-500/15 px-6 py-2.5 text-xs text-rose-200">
+            <div className="flex items-center gap-2">
+              <AlertOctagon className="h-4 w-4 shrink-0 text-rose-400" />
+              <span>
+                <strong>ANOMALY SPIKE DETECTED:</strong> {spikeAlert.current_rate} events/min
+                (baseline {spikeAlert.baseline_mean}/min, z-score {spikeAlert.z_score})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSpikeAlert(null)}
+              className="rounded p-1 text-rose-300 hover:bg-rose-500/20"
+              aria-label="Dismiss anomaly alert"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         <main className="flex-1 p-6">
           <Outlet />

@@ -1,7 +1,20 @@
 import type {
+  AnalystActivity,
+  AnalyticsSummary,
+  CreateRulePayload,
   CreateUserPayload,
+  DetectionRule,
+  GeoDistributionPoint,
   HealthResponse,
+  Incident,
+  IncidentDetail,
   LoginResponse,
+  PaginatedLogs,
+  SimulatorMode,
+  SimulatorState,
+  TopAttackerIP,
+  TrendBucket,
+  UpdateIncidentPayload,
   User,
 } from "../types/soc";
 
@@ -100,6 +113,17 @@ async function request<T>(
   return data as T;
 }
 
+function buildQuery(params: Record<string, string | number | undefined>) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== "") {
+      search.set(k, String(v));
+    }
+  });
+  const str = search.toString();
+  return str ? `?${str}` : "";
+}
+
 export const api = {
   health: () => request<HealthResponse>("/health/", {}, false),
 
@@ -118,10 +142,78 @@ export const api = {
 
   me: () => request<User>("/auth/me"),
 
+  // Users (Admin)
   listUsers: () => request<{ results: User[] } | User[]>("/admin/users"),
-
   createUser: (payload: CreateUserPayload) =>
     request<User>("/admin/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateUser: (id: string, payload: Partial<Pick<User, "role" | "is_active">>) =>
+    request<User>(`/admin/users/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  // Logs
+  listLogs: (params: {
+    page?: number;
+    page_size?: number;
+    attack_type?: string;
+    severity?: string;
+    source_ip?: string;
+    q?: string;
+  }) => request<PaginatedLogs>(`/logs${buildQuery(params)}`),
+
+  // Incidents
+  listIncidents: (params: {
+    status?: string;
+    severity?: string;
+    attack_type?: string;
+    assigned_to?: string;
+    page?: number;
+  }) => request<{ count: number; results: Incident[] }>(`/incidents${buildQuery(params)}`),
+
+  getIncident: (id: string) => request<IncidentDetail>(`/incidents/${id}`),
+
+  updateIncident: (id: string, payload: UpdateIncidentPayload) =>
+    request<IncidentDetail>(`/incidents/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  // Analytics
+  getAnalyticsSummary: () => request<AnalyticsSummary>("/analytics/summary"),
+  getAnalyticsTrends: (range: "1h" | "24h" = "1h") =>
+    request<{ range: string; buckets: TrendBucket[] }>(`/analytics/trends?range=${range}`),
+  getTopIPs: (limit = 8) => request<{ results: TopAttackerIP[] }>(`/analytics/top-ips?limit=${limit}`),
+  getGeoDistribution: () => request<{ locations: GeoDistributionPoint[] }>("/analytics/geo"),
+  getAnalystActivity: () => request<{ results: AnalystActivity[] }>("/analytics/analysts"),
+
+  // Rules & Simulator (Admin)
+  listRules: () => request<DetectionRule[]>("/admin/rules"),
+  createRule: (payload: CreateRulePayload) =>
+    request<DetectionRule>("/admin/rules", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateRule: (id: string, payload: Partial<CreateRulePayload>) =>
+    request<DetectionRule>(`/admin/rules/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteRule: (id: string) =>
+    request<void>(`/admin/rules/${id}`, {
+      method: "DELETE",
+    }),
+
+  getSimulatorMode: () => request<SimulatorState>("/admin/simulator/mode"),
+  setSimulatorMode: (payload: {
+    mode: SimulatorMode;
+    attack_type?: string | null;
+    trigger_burst?: boolean;
+  }) =>
+    request<SimulatorState>("/admin/simulator/mode", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

@@ -6,6 +6,8 @@ export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 export type IncidentStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED";
 
+export type SimulatorMode = "idle" | "normal" | "spike" | "custom_attack";
+
 export interface User {
   id: string;
   username: string;
@@ -36,4 +38,175 @@ export interface CreateUserPayload {
   first_name?: string;
   last_name?: string;
   role: UserRole;
+}
+
+export interface GeoLocation {
+  country: string;
+  country_code: string;
+  city: string;
+  lat: number;
+  lng: number;
+}
+
+export interface AttackLog {
+  id: string;
+  event_id: string;
+  timestamp: string;
+  source_ip: string;
+  target_endpoint: string;
+  target_port: number;
+  attack_type: AttackType;
+  severity: Severity;
+  payload_snippet: string;
+  http_method: string;
+  status_code: number;
+  geo?: GeoLocation;
+  classified: boolean;
+  incident_id: string | null;
+}
+
+export interface PaginatedLogs {
+  count: number;
+  page: number;
+  page_size: number;
+  results: AttackLog[];
+}
+
+export interface DetectionRule {
+  id: string;
+  name: string;
+  attack_type: AttackType | "ANY";
+  threshold_count: number;
+  window_seconds: number;
+  severity: Severity;
+  is_enabled: boolean;
+  cooldown_seconds: number;
+  created_by: string | null;
+  created_by_username: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateRulePayload {
+  name: string;
+  attack_type: AttackType | "ANY";
+  threshold_count: number;
+  window_seconds: number;
+  severity: Severity;
+  is_enabled: boolean;
+  cooldown_seconds: number;
+}
+
+export interface RemediationPlaybook {
+  id: string;
+  attack_type: AttackType;
+  owasp_category: string;
+  mitre_technique: string;
+  summary: string;
+  immediate_steps: string[];
+  long_term_fixes: string[];
+}
+
+export interface IncidentAuditLog {
+  id: string;
+  actor: string | null;
+  actor_username: string;
+  action: "CREATED" | "ASSIGNED" | "STATUS_CHANGED" | "COMMENT_ADDED" | "ESCALATED";
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface Incident {
+  id: string;
+  title: string;
+  description: string;
+  attack_type: AttackType;
+  severity: Severity;
+  status: IncidentStatus;
+  source_ip: string | null;
+  rule: string | null;
+  rule_name: string | null;
+  assigned_to: string | null;
+  assigned_to_username: string | null;
+  event_count: number;
+  detected_at: string;
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+}
+
+export interface IncidentDetail extends Incident {
+  sample_log_ids: string[];
+  resolution_notes: string;
+  remediation: RemediationPlaybook | null;
+  audit_logs: IncidentAuditLog[];
+  correlated_logs: AttackLog[];
+}
+
+export interface UpdateIncidentPayload {
+  status?: IncidentStatus;
+  assigned_to?: string | null;
+  resolution_notes?: string;
+  comment?: string;
+}
+
+export interface AnalyticsSummary {
+  active_incidents: number;
+  open_incidents: number;
+  in_progress_incidents: number;
+  resolved_incidents: number;
+  total_incidents: number;
+  events_per_minute: number;
+  total_logs: number;
+  mttd_seconds: number;
+  mttr_seconds: number;
+  severity_breakdown: Record<Severity, number>;
+  attack_type_breakdown: Record<string, number>;
+  updated_at: string;
+}
+
+export interface TrendBucket {
+  bucket: string;
+  XSS: number;
+  SQLI: number;
+  PORT_SCAN: number;
+  BRUTE_FORCE: number;
+  total: number;
+}
+
+export interface TopAttackerIP {
+  source_ip: string;
+  count: number;
+  geo: Partial<GeoLocation>;
+  attack_types: AttackType[];
+  last_seen: string;
+}
+
+export interface GeoDistributionPoint extends GeoLocation {
+  count: number;
+  attack_types: AttackType[];
+}
+
+export interface AnalystActivity {
+  id: string;
+  username: string;
+  role: UserRole;
+  claimed_count: number;
+  in_progress_count: number;
+  resolved_count: number;
+  avg_mttr_seconds: number;
+}
+
+export interface SimulatorState {
+  mode: SimulatorMode;
+  attack_type: AttackType | null;
+  burst_events_ingested?: number;
+}
+
+export interface AnomalySpikeEvent {
+  current_rate: number;
+  baseline_mean: number;
+  std_dev: number;
+  z_score: number;
+  threshold: number;
+  timestamp: string;
 }
