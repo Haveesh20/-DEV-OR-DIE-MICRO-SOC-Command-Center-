@@ -5,9 +5,11 @@ import {
   CheckCircle2,
   Monitor,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import { useAuth } from "../app/authContext";
 import { UserChatbotPanel } from "../components/chat/UserChatbotPanel";
@@ -143,7 +145,14 @@ export function UserActivityPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/my-resolved"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            Resolved Incidents ({incStats.resolved}) →
+          </Link>
           <button
             type="button"
             onClick={loadData}
@@ -403,12 +412,18 @@ export function UserActivityPage() {
                         <StatusPill status={inc.status} />
                       </div>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-slate-400">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
                       <span>Events: {inc.event_count}</span>
                       <span>
                         Analyst: {inc.assigned_to_username || "Awaiting SOC triage"}
                       </span>
                       <span>Detected: {new Date(inc.detected_at).toLocaleString()}</span>
+                      {(inc.reopen_count || 0) > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                          <RotateCcw className="h-2.5 w-2.5" />
+                          Reopened {inc.reopen_count}×
+                        </span>
+                      )}
                     </div>
                     {inc.resolution_notes && (
                       <div className="mt-2 rounded border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-1.5 text-[11px] text-emerald-300">

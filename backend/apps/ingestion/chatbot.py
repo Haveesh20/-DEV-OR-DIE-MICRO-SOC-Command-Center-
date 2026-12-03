@@ -100,10 +100,20 @@ def generate_user_chatbot_reply(user, message: str, mongo_col=None) -> dict:
             "suggestions": DEFAULT_SUGGESTIONS,
         }
 
-    # 2. Resolution / "How much has been solved?"
+    # 2. Resolution / "How much has been solved?" / reopen tracking
     if any(
         w in text
-        for w in ("solv", "resolv", "fix", "progress", "done", "complet", "percent", "how much")
+        for w in (
+            "solv",
+            "resolv",
+            "fix",
+            "progress",
+            "done",
+            "complet",
+            "percent",
+            "how much",
+            "reopen",
+        )
     ):
         if inc_stats["total"] == 0:
             if total_logs == 0:
@@ -118,6 +128,9 @@ def generate_user_chatbot_reply(user, message: str, mongo_col=None) -> dict:
                     "There are no open incidents to solve."
                 )
         else:
+            reopened_incs = [
+                i for i in summary["latest_incidents"] if (i.get("reopen_count") or 0) > 0
+            ]
             lines = [
                 f"**Resolution Progress for `{system_id}`:**",
                 f"• **Solved:** {inc_stats['resolved']} of {inc_stats['total']} incident(s) "
@@ -130,13 +143,26 @@ def generate_user_chatbot_reply(user, message: str, mongo_col=None) -> dict:
                 f"{cond['RESOLVED']} solved, {cond['IN_PROGRESS']} in progress, "
                 f"{cond['OPEN']} open, {cond['MONITORED']} monitored.",
             ]
+            if reopened_incs:
+                total_reopens = sum(i.get("reopen_count", 0) for i in reopened_incs)
+                lines.append(
+                    f"• **Reopen Tracking:** {len(reopened_incs)} incident(s) reopened "
+                    f"({total_reopens} total reopen event(s))."
+                )
             resolved_items = [
                 i for i in summary["latest_incidents"] if i["status"] == "RESOLVED"
             ]
             if resolved_items:
                 latest_res = resolved_items[0]
                 note = latest_res.get("resolution_notes") or "Contained and verified by SOC."
-                lines.append(f"\nLatest solved: **{latest_res['title']}** — _{note}_")
+                reopen_note = (
+                    f" (reopened {latest_res.get('reopen_count', 0)} time(s))"
+                    if latest_res.get("reopen_count", 0) > 0
+                    else ""
+                )
+                lines.append(
+                    f"\nLatest solved: **{latest_res['title']}**{reopen_note} — _{note}_"
+                )
             reply = "\n".join(lines)
         return {
             "reply": reply,

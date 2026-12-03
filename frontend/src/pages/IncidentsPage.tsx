@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { UserCheck } from "lucide-react";
+import { CheckCircle2, RotateCcw, UserCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../app/authContext";
@@ -10,10 +10,9 @@ import { useSOCWebSocket, type WSEnvelope } from "../services/websocket";
 import type { Incident, IncidentStatus } from "../types/soc";
 
 const STATUS_TABS: { value: "" | IncidentStatus; label: string }[] = [
-  { value: "", label: "All" },
+  { value: "", label: "All Active" },
   { value: "OPEN", label: "Open" },
   { value: "IN_PROGRESS", label: "In Progress" },
-  { value: "RESOLVED", label: "Resolved" },
 ];
 
 export function IncidentsPage() {
@@ -28,6 +27,7 @@ export function IncidentsPage() {
     try {
       const res = await api.listIncidents({
         status: statusFilter || undefined,
+        exclude_status: statusFilter ? undefined : "RESOLVED",
         severity: severityFilter || undefined,
       });
       setIncidents(res.results);
@@ -70,13 +70,21 @@ export function IncidentsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-100">Incident Queue</h1>
+          <h1 className="text-xl font-semibold text-slate-100">Active Incident Queue</h1>
           <p className="text-sm text-slate-400">
-            Triage correlated security incidents through Open → In Progress → Resolved.
+            Triage active incidents through Open → In Progress. Resolved incidents move to the
+            Resolved Archive.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to="/incidents/resolved"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            Resolved Incidents →
+          </Link>
           <div className="flex rounded-lg border border-slate-800 bg-slate-900 p-1 text-xs">
             {STATUS_TABS.map((tab) => (
               <button
@@ -132,8 +140,14 @@ export function IncidentsPage() {
                   >
                     {inc.title}
                   </Link>
-                  <div className="text-[11px] text-slate-500">
-                    {new Date(inc.detected_at).toLocaleString()}
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                    <span>{new Date(inc.detected_at).toLocaleString()}</span>
+                    {inc.reopen_count > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                        <RotateCcw className="h-2.5 w-2.5" />
+                        Reopened {inc.reopen_count}×
+                      </span>
+                    )}
                   </div>
                 </td>
                 <td className="px-4 py-3 font-medium text-cyan-300">{inc.attack_type}</td>

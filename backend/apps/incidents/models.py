@@ -58,6 +58,23 @@ class Incident(models.Model):
     acknowledged_at = models.DateTimeField(null=True, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
     resolution_notes = models.TextField(blank=True)
+    reopen_count = models.PositiveIntegerField(default=0)
+    resolved_count = models.PositiveIntegerField(default=0)
+    last_reopened_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resolved_incidents",
+    )
+    reopened_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reopened_incidents",
+    )
 
     class Meta:
         ordering = ("-detected_at",)
@@ -77,6 +94,7 @@ class IncidentAuditLog(models.Model):
         CREATED = "CREATED", "Created"
         ASSIGNED = "ASSIGNED", "Assigned"
         STATUS_CHANGED = "STATUS_CHANGED", "Status Changed"
+        REOPENED = "REOPENED", "Reopened"
         COMMENT_ADDED = "COMMENT_ADDED", "Comment Added"
         ESCALATED = "ESCALATED", "Escalated"
 

@@ -63,7 +63,18 @@ def user_incident_queryset(user):
     q_filter = Q(affected_user=user)
     if getattr(user, "system_id", ""):
         q_filter |= Q(system_id__iexact=user.system_id)
-    return Incident.objects.select_related("assigned_to", "rule", "remediation").filter(q_filter)
+    return (
+        Incident.objects.select_related(
+            "assigned_to",
+            "affected_user",
+            "resolved_by",
+            "reopened_by",
+            "rule",
+            "remediation",
+        )
+        .prefetch_related("audit_logs__actor")
+        .filter(q_filter)
+    )
 
 
 def _fetch_raw_logs_for_user(
@@ -236,6 +247,9 @@ def get_user_activity_summary(user, mongo_col=None) -> dict:
                 "acknowledged_at": inc.acknowledged_at.isoformat() if inc.acknowledged_at else None,
                 "resolved_at": inc.resolved_at.isoformat() if inc.resolved_at else None,
                 "assigned_to_username": inc.assigned_to.username if inc.assigned_to else None,
+                "resolved_by_username": inc.resolved_by.username if inc.resolved_by else None,
+                "reopen_count": inc.reopen_count,
+                "resolved_count": inc.resolved_count,
                 "resolution_notes": inc.resolution_notes,
                 "remediation": (
                     {

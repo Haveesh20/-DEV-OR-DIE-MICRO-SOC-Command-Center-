@@ -127,14 +127,27 @@ def test_user_only_sees_own_system_logs_conditions_and_chatbot(monkeypatch):
     assert my_logs2.data["results"][0]["system_id"] == "sys-user2"
     assert my_logs2.data["results"][0]["condition"] == "MONITORED"
 
-    # Analyst resolves user1's incident -> log condition & chatbot reflect 100% solved
+    # Analyst resolves user1's incident, then reopens & resolves again -> user1 sees tracking
     inc = Incident.objects.get(affected_user=user1)
     inc.status = Incident.Status.RESOLVED
+    inc.reopen_count = 2
+    inc.resolved_count = 3
     inc.resolution_notes = "Blocked attacker IP at WAF."
     inc.save()
 
     my_logs1_after = client1.get(reverse("my-logs"))
     assert all(log["condition"] == "RESOLVED" for log in my_logs1_after.data["results"])
+
+    my_resolved1 = client1.get(reverse("my-resolved-incidents"))
+    assert my_resolved1.status_code == status.HTTP_200_OK
+    assert my_resolved1.data["count"] == 1
+    assert my_resolved1.data["results"][0]["reopen_count"] == 2
+    assert my_resolved1.data["results"][0]["resolved_count"] == 3
+
+    # user2 must NOT see user1's resolved incident
+    my_resolved2 = client2.get(reverse("my-resolved-incidents"))
+    assert my_resolved2.status_code == status.HTTP_200_OK
+    assert my_resolved2.data["count"] == 0
 
     chat_cond = client1.post(
         reverse("my-chat"),

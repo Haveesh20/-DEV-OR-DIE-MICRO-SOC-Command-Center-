@@ -230,15 +230,23 @@ export function IncidentDetailPage() {
                   Mark Resolved
                 </button>
               )}
-              {incident.status === "RESOLVED" && isAdmin && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => handleUpdate({ status: "IN_PROGRESS" })}
-                  className="rounded-lg border border-amber-500/40 px-3 py-2 text-xs font-medium text-amber-300"
-                >
-                  Reopen Incident
-                </button>
+              {incident.status === "RESOLVED" && (
+                <>
+                  <Link
+                    to="/incidents/resolved"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
+                  >
+                    View in Resolved Archive →
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleUpdate({ status: "IN_PROGRESS" })}
+                    className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300 hover:bg-amber-500/20"
+                  >
+                    Reopen Incident
+                  </button>
+                </>
               )}
             </div>
           </form>
@@ -304,12 +312,29 @@ export function IncidentDetailPage() {
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-          <h2 className="mb-3 text-sm font-semibold text-slate-200">Audit Timeline</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-200">Audit Timeline</h2>
+            {incident.reopen_count > 0 && (
+              <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                Reopened {incident.reopen_count}{" "}
+                {incident.reopen_count === 1 ? "time" : "times"}
+              </span>
+            )}
+          </div>
           <div className="space-y-3 text-xs">
             {incident.audit_logs.map((entry) => (
-              <div key={entry.id} className="border-l-2 border-slate-700 pl-3">
+              <div
+                key={entry.id}
+                className={`border-l-2 pl-3 ${
+                  entry.action === "REOPENED" ? "border-amber-500" : "border-slate-700"
+                }`}
+              >
                 <div className="font-semibold text-slate-200">
-                  {entry.action} <span className="text-slate-400">by {entry.actor_username}</span>
+                  {entry.action}
+                  {entry.action === "REOPENED" && entry.details?.reopen_count
+                    ? ` (#${String(entry.details.reopen_count)})`
+                    : ""}{" "}
+                  <span className="text-slate-400">by {entry.actor_username}</span>
                 </div>
                 <div className="text-[11px] text-slate-500">
                   {new Date(entry.created_at).toLocaleString()}

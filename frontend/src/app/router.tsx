@@ -7,10 +7,12 @@ import { IncidentDetailPage } from "../pages/IncidentDetailPage";
 import { IncidentsPage } from "../pages/IncidentsPage";
 import { LiveLogsPage } from "../pages/LiveLogsPage";
 import { LoginPage } from "../pages/LoginPage";
+import { ResolvedIncidentsPage } from "../pages/ResolvedIncidentsPage";
 import { RulesAdminPage } from "../pages/RulesAdminPage";
 import { UnauthorizedPage } from "../pages/UnauthorizedPage";
 import { UserActivityPage } from "../pages/UserActivityPage";
 import { UserChatbotPage } from "../pages/UserChatbotPage";
+import { UserResolvedIncidentsPage } from "../pages/UserResolvedIncidentsPage";
 import { UsersAdminPage } from "../pages/UsersAdminPage";
 import { useAuth } from "./authContext";
 
@@ -82,6 +84,14 @@ export function AppRouter() {
             }
           />
           <Route
+            path="incidents/resolved"
+            element={
+              <RequireStaff>
+                <ResolvedIncidentsPage />
+              </RequireStaff>
+            }
+          />
+          <Route
             path="incidents/:id"
             element={
               <RequireStaff>
@@ -90,6 +100,7 @@ export function AppRouter() {
             }
           />
           <Route path="my-activity" element={<UserActivityPage />} />
+          <Route path="my-resolved" element={<UserResolvedIncidentsPage />} />
           <Route path="my-chat" element={<UserChatbotPage />} />
           <Route
             path="admin/rules"

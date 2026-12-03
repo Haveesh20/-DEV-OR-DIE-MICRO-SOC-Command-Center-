@@ -4,6 +4,7 @@ import {
   AlertOctagon,
   AlertTriangle,
   Bot,
+  CheckCircle2,
   LayoutDashboard,
   LogOut,
   Monitor,
@@ -24,12 +25,14 @@ const staffNavItems = [
   { to: "/", label: "Overview", icon: LayoutDashboard, adminOnly: false },
   { to: "/logs", label: "Live Logs", icon: Terminal, adminOnly: false },
   { to: "/incidents", label: "Incidents", icon: AlertTriangle, adminOnly: false },
+  { to: "/incidents/resolved", label: "Resolved Archive", icon: CheckCircle2, adminOnly: false },
   { to: "/admin/rules", label: "Rules & Simulator", icon: Sliders, adminOnly: true },
   { to: "/admin/users", label: "Users & RBAC", icon: Users, adminOnly: true },
 ];
 
 const userNavItems = [
   { to: "/my-activity", label: "My System Logs", icon: Monitor, adminOnly: false },
+  { to: "/my-resolved", label: "Resolved Incidents", icon: CheckCircle2, adminOnly: false },
   { to: "/my-chat", label: "Activity Chatbot", icon: Bot, adminOnly: false },
 ];
 
@@ -76,7 +79,7 @@ export function AppShell() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === "/"}
+                end={item.to === "/" || item.to === "/incidents"}
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                     isActive

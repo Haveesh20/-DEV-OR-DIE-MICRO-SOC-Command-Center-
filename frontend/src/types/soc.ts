@@ -113,6 +113,9 @@ export interface UserIncidentItem {
   acknowledged_at: string | null;
   resolved_at: string | null;
   assigned_to_username: string | null;
+  resolved_by_username?: string | null;
+  reopen_count?: number;
+  resolved_count?: number;
   resolution_notes: string;
   remediation: {
     owasp_category: string;
@@ -207,7 +210,7 @@ export interface IncidentAuditLog {
   id: string;
   actor: string | null;
   actor_username: string;
-  action: "CREATED" | "ASSIGNED" | "STATUS_CHANGED" | "COMMENT_ADDED" | "ESCALATED";
+  action: "CREATED" | "ASSIGNED" | "STATUS_CHANGED" | "REOPENED" | "COMMENT_ADDED" | "ESCALATED";
   details: Record<string, unknown>;
   created_at: string;
 }
@@ -220,14 +223,28 @@ export interface Incident {
   severity: Severity;
   status: IncidentStatus;
   source_ip: string | null;
+  system_id?: string;
+  affected_user?: string | null;
+  affected_user_username?: string | null;
   rule: string | null;
   rule_name: string | null;
   assigned_to: string | null;
   assigned_to_username: string | null;
+  resolved_by?: string | null;
+  resolved_by_username?: string | null;
+  reopened_by?: string | null;
+  reopened_by_username?: string | null;
   event_count: number;
   detected_at: string;
   acknowledged_at: string | null;
   resolved_at: string | null;
+  last_reopened_at?: string | null;
+  resolution_notes?: string;
+  reopen_count: number;
+  resolved_count: number;
+  time_to_detect_seconds?: number | null;
+  time_to_resolve_seconds?: number | null;
+  audit_logs?: IncidentAuditLog[];
 }
 
 export interface IncidentDetail extends Incident {

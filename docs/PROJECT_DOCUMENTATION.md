@@ -1,22 +1,25 @@
-# SOC Sentinel — Engineering Blueprint & Implementation Guide
+# SOC Sentinel — Engineering Documentation & Architecture Guide
 
 > **Event:** DEV OR DIE — Track: Web Development  
 > **Team:** Estus — Himanshi Gupta (Team Leader, Reg. No. 20253117) & Haveesh Pattapurati (Reg. No. 20253551)  
-> **Source Specification:** `SOC Sentinel Project Abstract.pdf` (DEV OR DIE Project Abstract)
 
 ---
 
 ## 1. Executive Summary & Objectives
 
-**SOC Sentinel** is a real-time mini Security Operations Center (SOC) web application designed to simulate, detect, classify, visualize, and respond to cyber threats end-to-end.
+**SOC Sentinel** is a real-time mini Security Operations Center (SOC) web application designed to simulate, ingest, classify, visualize, and respond to cyber threats end-to-end across three user roles (**Admin**, **Analyst**, and **User / System Owner**).
 
 ### Core Objectives
-1. **Real-Time Threat Monitoring:** Continuously ingest simulated attack logs (XSS, SQL Injection, Port Scans, Brute-Force / Failed Logins) and stream them live to analysts.
-2. **Automated Threat Classification:** Evaluate incoming logs through a rule-driven correlation engine that escalates suspicious patterns into tracked incidents.
-3. **Full Incident Lifecycle Management:** Track incidents across `Open -> In Progress -> Resolved` states with analyst assignment, audit trails, and resolution notes.
-4. **Live Security Intelligence Dashboards:** Display real-time attack trends, severity distributions, active incidents, top attacker IPs, and analyst activity.
-5. **Advanced Detection & Visualization:** Detect anomalous traffic spikes, render geo-mapped attack origins, and generate actionable remediation suggestions mapped to **OWASP Top 10** and **MITRE ATT&CK**.
-6. **Role-Based Access Control (RBAC):** Separate **Admin** and **Analyst** permissions cleanly across UI and API layers.
+1. **Real-Time Threat Monitoring:** Continuously ingest simulated attack logs (XSS, SQL Injection, Port Scans, Brute-Force / Failed Logins) and stream them live via WebSockets.
+2. **Automated Threat Classification:** Evaluate incoming logs through a sliding-window rule engine that escalates suspicious patterns into tracked incidents.
+3. **Full Incident Lifecycle Management:** Track incidents across `Open -> In Progress -> Resolved` states with analyst claiming/assignment, audit trails, and resolution notes.
+4. **Live Security Intelligence Dashboards:** Display real-time attack trends, severity distributions, active incidents, top attacker IPs, Geo-mapped attack origins, and analyst activity.
+5. **Self-Service Registration & 3-Role RBAC (`ADMIN` | `ANALYST` | `USER`):**
+   - **Register & Login:** Users can register or sign in as `USER`, `ANALYST`, or `ADMIN` with optional role verification and JWT authentication.
+   - **System-Scoped End-User Isolation (`USER`):** Each `USER` has a `system_id` (e.g., `sys-user1`) and can access **only** the logs and incidents captured from their own system along with each log's live investigation condition (`Monitored`, `Open`, `In Progress`, `Resolved`).
+6. **User Activity Assistant Chatbot:** Signed-in `USER` accounts get a live SOC chatbot (`POST /api/v1/my/chat`) grounded in their own system's logs, incident statuses, solved percentage, and remediation playbooks.
+7. **Advanced Detection & Visualization:** Detect anomalous traffic spikes, render geo-mapped attack origins, and attach **OWASP Top 10** and **MITRE ATT&CK** remediation playbooks.
+8. **Resilient Local & Docker Execution:** Full multi-container Docker stack (Postgres, MongoDB, Redis, Celery, Daphne, Vite) plus automatic SQLite (`AttackLogRecord`) and in-memory sliding-window / Channels fallbacks with fast circuit-breakers for zero-Docker local runs.
 
 ### Target Operational Metrics
 - **MTTD (Mean Time to Detect):** Automated log-to-alert classification within `< 2 seconds` of ingestion.
@@ -54,32 +57,32 @@ flowchart LR
     WORKER -->|3. Create / Escalate Incident| PG[("PostgreSQL\nUsers, Rules, Incidents")]
     WORKER -->|4. Publish live events| PUBSUB["Redis Pub/Sub\n(Channels Layer)"]
 
-    PUBSUB -->|WebSocket push:\nlog.new, incident.created,\nalert.spike| FE["React + TS Frontend\n(Dashboards, Live Stream,\nIncident Board, Geo Map)"]
-    FE -->|REST APIs:\nAuth, Incidents, Rules,\nMetrics| INGEST
+    PUBSUB -->|WebSocket push:\nlog.new, incident.created,\nmetrics.tick, anomaly.spike| FE["React + TS Frontend\n(SOC Dashboard, User Portal,\nActivity Chatbot, Geo Map)"]
+    FE -->|REST APIs:\nAuth/Register, My Logs & Chat,\nIncidents, Rules, Metrics| INGEST
     INGEST --> PG
     INGEST --> MONGO
     INGEST --> REDIS
 ```
 
 ### End-to-End Log-to-Incident Pipeline
-1. **Simulation / Ingestion:** The simulator emits structured attack events (XSS, SQLi, Port Scan, Failed Login) to `POST /api/logs/ingest` (or directly into a Redis stream/queue).
-2. **Validation & Queuing:** The API validates the payload schema, stamps server-received timestamp, returns `202 Accepted` immediately, and pushes the event onto the async queue.
-3. **Enrichment & Persistence (Worker):**
-   - Resolves simulated/real IP to GeoIP metadata (`country`, `city`, `lat`, `lng`).
-   - Saves the enriched log document to MongoDB (`attack_logs`).
-4. **Threat Classification & Correlation (Worker):**
-   - Updates Redis sliding-window counters (e.g., `failed_login:<ip>` in last 60s, `port_scan:<ip>` distinct ports in last 30s).
-   - Evaluates active rules from PostgreSQL (cached in Redis).
-   - If a rule triggers (and no active open/in-progress duplicate incident exists within cooldown), creates an **Incident** in PostgreSQL with an attached **Remediation Suggestion**.
-5. **Anomaly Spike Detection (Worker / Periodic Task):**
-   - Compares current 1-minute log rate against a rolling baseline (mean + standard deviation / Z-score). Emits a high-priority spike alert if threshold is exceeded.
-6. **Real-Time Broadcast:** Worker publishes `log.new`, `incident.created`, `metrics.updated`, and `anomaly.spike` events over WebSockets to connected analyst dashboards.
+1. **Simulation / Ingestion:** The simulator (or `/api/v1/my/simulate`) emits structured attack events (XSS, SQLi, Port Scan, Brute Force) tagged with `system_id` and `owner_username` to `POST /api/v1/logs/ingest`.
+2. **Validation & Queuing:** The API validates the payload schema, returns `202 Accepted`, and dispatches to Celery (or executes eagerly via `CELERY_TASK_ALWAYS_EAGER=True` in local `USE_SQLITE` dev).
+3. **Owner Attribution, Enrichment & Persistence:**
+   - Resolves `owner_user_id`, `owner_username`, and `system_id` from the target user/host.
+   - Resolves GeoIP metadata (`country`, `city`, `lat`, `lng`).
+   - Saves the enriched log document to MongoDB `attack_logs` (or falls back automatically to PostgreSQL/SQLite `AttackLogRecord` when MongoDB is offline).
+4. **Threat Classification & Correlation:**
+   - Updates Redis sliding-window counters scoped by `(source_ip, system_id)` (with an in-memory sliding-window fallback when Redis is offline).
+   - Evaluates active rules from DB and creates/updates `Incident` rows linked to `affected_user` and `system_id`, backfilling correlated logs in the detection window.
+5. **Anomaly Spike Detection:**
+   - Compares current 1-minute log rate against a rolling baseline (mean + standard deviation / Z-score) and emits `anomaly.spike` alerts.
+6. **Scoped Real-Time Broadcast:**
+   - Staff (`ADMIN`, `ANALYST`) receive all events on `soc_events`.
+   - End users (`USER`) join a private `soc_user_<user_id>` channel group and receive only events belonging to their own system.
 
 ---
 
-## 4. Recommended Project Structure
-
-Organize the repository as a clean, modular monorepo so frontend, backend, async workers, log simulator, and infrastructure stay decoupled yet versioned together:
+## 4. Repository & Project Structure
 
 ```text
 -DEV-OR-DIE-MICRO-SOC-Command-Center-/
@@ -87,45 +90,47 @@ Organize the repository as a clean, modular monorepo so frontend, backend, async
 │   └── workflows/
 │       └── ci.yml                      # Lint, test, and build checks for backend & frontend
 ├── docs/
-│   └── PROJECT_DOCUMENTATION.md        # This master architecture & implementation guide
+│   └── PROJECT_DOCUMENTATION.md        # Master architecture, API & setup documentation
 ├── infra/
-│   ├── docker-compose.yml              # Postgres, MongoDB, Redis, Backend, Worker, Frontend, Simulator
-│   ├── docker-compose.prod.yml         # Production-like overrides (Nginx, Daphne/Gunicorn)
-│   └── nginx/
-│       └── default.conf                # Reverse proxy for /api, /ws, and static frontend
+│   └── docker-compose.yml              # Postgres, MongoDB, Redis, Backend, Worker, Beat, Simulator, Frontend
+├── docker-compose.yml                  # Root Compose entrypoint (includes infra/docker-compose.yml)
+├── start-docker.ps1                    # Windows PowerShell launcher for the dockerized stack
 ├── backend/
 │   ├── Dockerfile
-│   ├── pyproject.toml                  # Dependencies (Django, DRF, Channels, Celery, pymongo, redis, pytest)
+│   ├── .dockerignore
+│   ├── pyproject.toml                  # Dependencies (Django, DRF, Channels, Celery, pymongo, redis, pytest, ruff)
 │   ├── manage.py
 │   ├── config/
 │   │   ├── settings/
 │   │   │   ├── base.py
-│   │   │   ├── dev.py
+│   │   │   ├── dev.py                  # SQLite + eager Celery fallback when POSTGRES_HOST is unset
 │   │   │   └── prod.py
 │   │   ├── urls.py
-│   │   ├── asgi.py                     # HTTP + WebSocket routing (Django Channels)
-│   │   └── celery.py                   # Async task worker configuration
+│   │   ├── asgi.py                     # HTTP + WebSocket routing (Django Channels / Daphne)
+│   │   └── celery.py                   # Async task worker & Beat schedule configuration
 │   └── apps/
-│       ├── accounts/                   # Auth (JWT), User model, Admin/Analyst RBAC permissions
-│       ├── ingestion/                  # Log ingestion API, payload validation, GeoIP enrichment, Mongo client
+│       ├── accounts/                   # Auth (Register, JWT Login/Refresh), User model (ADMIN/ANALYST/USER + system_id), RBAC
+│       ├── ingestion/                  # Log ingestion, GeoIP, Mongo + AttackLogRecord fallback, user-scoped services & chatbot
 │       ├── detection/                  # Rule engine, sliding-window correlation, anomaly spike detector
-│       ├── incidents/                  # Incident CRUD, state machine (Open->In Progress->Resolved), audit logs
+│       ├── incidents/                  # Incident CRUD, state machine (Open->In Progress->Resolved), affected_user, audit logs
 │       ├── remediation/                # OWASP Top 10 & MITRE ATT&CK playbook matcher & suggestions
-│       ├── analytics/                  # Dashboard aggregations, Redis caching, top IPs, trends
-│       └── realtime/                   # WebSocket consumers & event broadcaster
+│       ├── analytics/                  # Dashboard aggregations, Redis caching, SQL fallback trends/IPs/geo
+│       └── realtime/                   # Scoped WebSocket consumers (soc_events & soc_user_<id>) & broadcaster
 ├── simulator/
 │   ├── Dockerfile
+│   ├── .dockerignore
 │   ├── requirements.txt
-│   ├── main.py                         # CLI/service entrypoint with steady & burst attack profiles
+│   ├── main.py                         # Continuous attack generator attributing events to sys-user1 / sys-user2
 │   ├── generators/
-│   │   ├── xss.py                      # Realistic XSS payload log generator
-│   │   ├── sqli.py                     # SQL Injection payload log generator
-│   │   ├── port_scan.py                # Sequential/random port probe generator
-│   │   └── brute_force.py              # Repeated failed login bursts from attacker IPs
+│   │   ├── xss.py
+│   │   ├── sqli.py
+│   │   ├── port_scan.py
+│   │   └── brute_force.py
 │   └── data/
-│       └── ip_geo_pool.json            # Curated pool of attacker IPs with geo coordinates for demo map
+│       └── ip_geo_pool.json
 ├── frontend/
 │   ├── Dockerfile
+│   ├── .dockerignore
 │   ├── package.json
 │   ├── tsconfig.json
 │   ├── vite.config.ts
@@ -133,26 +138,34 @@ Organize the repository as a clean, modular monorepo so frontend, backend, async
 │   └── src/
 │       ├── app/
 │       │   ├── App.tsx
-│       │   ├── router.tsx              # Protected routes + role guards (Admin vs Analyst)
-│       │   └── store.ts                # Auth & live SOC state (Zustand or React Context)
+│       │   ├── authContext.ts
+│       │   ├── router.tsx              # Role-guarded routes (Admin, Staff, User)
+│       │   └── store.tsx               # AuthProvider (login, register, logout, role helpers)
 │       ├── services/
-│       │   ├── api.ts                  # Axios/fetch wrapper with JWT refresh & error handling
-│       │   └── websocket.ts            # Reconnecting WebSocket client & event dispatcher
+│       │   ├── api.ts                  # Fetch wrapper with JWT refresh, register, user portal & chatbot APIs
+│       │   └── websocket.ts            # Reconnecting WebSocket client
 │       ├── types/
-│       │   └── soc.ts                  # Shared TypeScript interfaces (Log, Incident, Rule, Metric)
+│       │   └── soc.ts                  # Shared TypeScript interfaces (UserRole, UserAttackLog, ChatbotReply, etc.)
 │       ├── components/
-│       │   ├── layout/                 # Sidebar, Topbar, RoleBadge, LiveStatusIndicator
-│       │   ├── charts/                 # AttackTrendsChart, SeverityDonut, TopAttackersBar
-│       │   ├── map/                    # GeoAttackMap component
-│       │   └── common/                 # SeverityBadge, StatusPill, DataTable, Modal
+│       │   ├── chat/                   # UserChatbotPanel (live system-scoped assistant)
+│       │   ├── incidents/              # ResolvedIncidentsView (shared archive + reopen tracking table)
+│       │   ├── layout/                 # AppShell (role-aware sidebar), RoleBadge
+│       │   ├── charts/                 # AttackTrendsChart, SeverityDonut
+│       │   ├── map/                    # GeoAttackMap
+│       │   └── common/                 # SeverityBadge, StatusPill
 │       └── pages/
-│           ├── LoginPage.tsx
-│           ├── DashboardPage.tsx       # Executive/SOC overview + live KPIs + charts + Geo map
-│           ├── LiveLogsPage.tsx        # Streaming log tail with search/severity/type filters
-│           ├── IncidentsPage.tsx       # Incident queue, filter by status/assignee, quick claim
-│           ├── IncidentDetailPage.tsx  # Timeline, linked logs, status transition, remediation guide
+│           ├── LoginPage.tsx           # Dual Sign In + Register with role cards & demo credentials
+│           ├── DashboardPage.tsx       # Staff SOC overview, KPIs, charts, Geo map
+│           ├── LiveLogsPage.tsx        # Staff streaming log tail (shows source IP & system_id)
+│           ├── IncidentsPage.tsx       # Staff active incident queue & claim controls
+│           ├── ResolvedIncidentsPage.tsx # Staff archive of resolved incidents & reopen tracking
+│           ├── IncidentDetailPage.tsx  # Staff triage, remediation playbook, reopen & audit trail
+│           ├── UserActivityPage.tsx    # (User) Own-system logs, log condition pills, solved progress & embedded chatbot
+│           ├── UserResolvedIncidentsPage.tsx # (User) Own-system resolved incidents archive & reopen tracking
+│           ├── UserChatbotPage.tsx     # (User) Full-page Activity Chatbot view
 │           ├── RulesAdminPage.tsx      # (Admin only) Threshold rules & simulator controls
-│           └── UsersAdminPage.tsx      # (Admin only) Manage analyst accounts & roles
+│           ├── UsersAdminPage.tsx      # (Admin only) Manage Admin/Analyst/User accounts & system_id
+│           └── UnauthorizedPage.tsx
 ├── .env.example                        # Template environment variables (never commit .env)
 ├── .gitignore
 └── README.md
@@ -165,15 +178,17 @@ Organize the repository as a clean, modular monorepo so frontend, backend, async
 ### 5.1 PostgreSQL Schema (Structured & Relational Data)
 
 1. **`users`**
-   - `id` (UUID, PK), `username` (unique), `email` (unique), `password_hash`, `role` (`ADMIN` | `ANALYST`), `is_active`, `created_at`
+   - `id` (UUID, PK), `username` (unique), `email` (unique), `password_hash`, `role` (`ADMIN` | `ANALYST` | `USER`), `system_id` (indexed string, auto-populated as `sys-<username>` for `USER`), `is_active`, `created_at`
 2. **`detection_rules`**
    - `id` (UUID, PK), `name`, `attack_type` (`XSS` | `SQLI` | `PORT_SCAN` | `BRUTE_FORCE` | `ANY`), `threshold_count` (int), `window_seconds` (int), `severity` (`LOW` | `MEDIUM` | `HIGH` | `CRITICAL`), `is_enabled` (bool), `cooldown_seconds` (int), `created_by` (FK -> `users.id`), `updated_at`
 3. **`incidents`**
-   - `id` (UUID, PK), `title`, `description`, `attack_type`, `severity`, `status` (`OPEN` | `IN_PROGRESS` | `RESOLVED`), `source_ip` (INET/varchar), `rule_id` (FK -> `detection_rules.id`, nullable for anomaly spikes), `assigned_to` (FK -> `users.id`, nullable), `event_count` (int, increments on correlated logs), `sample_log_ids` (JSONB array of Mongo `_id` strings), `remediation_id` (FK -> `remediation_playbooks.id`), `detected_at`, `acknowledged_at`, `resolved_at`, `resolution_notes`
+   - `id` (UUID, PK), `title`, `description`, `attack_type`, `severity`, `status` (`OPEN` | `IN_PROGRESS` | `RESOLVED`), `source_ip` (INET/varchar), `system_id` (indexed string), `affected_user` (FK -> `users.id`, nullable), `rule_id` (FK -> `detection_rules.id`, nullable), `assigned_to` (FK -> `users.id`, nullable), `resolved_by` (FK -> `users.id`, nullable), `reopened_by` (FK -> `users.id`, nullable), `event_count` (int), `reopen_count` (int), `resolved_count` (int), `sample_log_ids` (JSON array), `remediation_id` (FK -> `remediation_playbooks.id`), `detected_at`, `acknowledged_at`, `resolved_at`, `last_reopened_at`, `resolution_notes`
 4. **`incident_audit_logs`**
-   - `id` (UUID, PK), `incident_id` (FK -> `incidents.id`), `actor_id` (FK -> `users.id`, nullable for system), `action` (`CREATED` | `ASSIGNED` | `STATUS_CHANGED` | `COMMENT_ADDED` | `ESCALATED`), `details` (JSONB), `created_at`
+   - `id` (UUID, PK), `incident_id` (FK -> `incidents.id`), `actor_id` (FK -> `users.id`, nullable for system), `action` (`CREATED` | `ASSIGNED` | `STATUS_CHANGED` | `REOPENED` | `COMMENT_ADDED` | `ESCALATED`), `details` (JSON), `created_at`
 5. **`remediation_playbooks`**
-   - `id` (UUID, PK), `attack_type`, `owasp_category` (e.g., `A03:2021-Injection`), `mitre_technique` (e.g., `T1110 - Brute Force`), `summary`, `immediate_steps` (JSONB list), `long_term_fixes` (JSONB list)
+   - `id` (UUID, PK), `attack_type`, `owasp_category`, `mitre_technique`, `summary`, `immediate_steps` (JSON list), `long_term_fixes` (JSON list)
+6. **`attack_log_records`** *(SQL Fallback Table)*
+   - `id` (UUID, PK), `event_id`, `timestamp`, `source_ip`, `target_endpoint`, `target_port`, `attack_type`, `severity`, `payload_snippet`, `http_method`, `status_code`, `geo` (JSON), `system_id`, `owner_username`, `owner_user` (FK -> `users.id`), `classified`, `incident_id`
 
 ### 5.2 MongoDB Collection (High-Volume Logs)
 
@@ -188,7 +203,7 @@ Organize the repository as a clean, modular monorepo so frontend, backend, async
   "target_port": 443,
   "attack_type": "BRUTE_FORCE",
   "severity": "MEDIUM",
-  "payload_snippet": "Failed login attempt for user 'admin'",
+  "payload_snippet": "Failed login attempt for user 'user1'",
   "http_method": "POST",
   "status_code": 401,
   "geo": {
@@ -198,15 +213,21 @@ Organize the repository as a clean, modular monorepo so frontend, backend, async
     "lat": 50.1109,
     "lng": 8.6821
   },
+  "system_id": "sys-user1",
+  "owner_username": "user1",
+  "owner_user_id": "uuid-of-owner-or-null",
   "classified": true,
   "incident_id": "uuid-of-incident-or-null"
 }
 ```
-**Recommended MongoDB Indexes:**
-- `{ timestamp: -1 }` (descending time-series queries & live tail)
-- `{ attack_type: 1, timestamp: -1 }` (filtered trend charts)
-- `{ source_ip: 1, timestamp: -1 }` (top attacker IPs & incident drill-down)
-- Optional TTL index on `timestamp` (e.g., expire logs older than 7 or 30 days in demo environments).
+**MongoDB Indexes:**
+- `{ timestamp: -1 }`
+- `{ attack_type: 1, timestamp: -1 }`
+- `{ source_ip: 1, timestamp: -1 }`
+- `{ incident_id: 1 }`
+- `{ system_id: 1, timestamp: -1 }`
+- `{ owner_user_id: 1, timestamp: -1 }`
+- `{ owner_username: 1, timestamp: -1 }`
 
 ### 5.3 Redis Key Design (Cache, Sliding Windows, Pub/Sub)
 
@@ -225,16 +246,21 @@ Organize the repository as a clean, modular monorepo so frontend, backend, async
 
 ### 6.1 Role-Based Access Control (RBAC)
 
-| Capability | Analyst | Admin |
-| :--- | :---: | :---: |
-| View Live Dashboard, Geo Map & Live Log Stream | Yes | Yes |
-| View Incidents & Linked Logs | Yes | Yes |
-| Claim / Self-Assign Open Incidents | Yes | Yes |
-| Transition Incident (`Open -> In Progress -> Resolved`) & Add Notes | Yes (assigned or team policy) | Yes (any incident) |
-| Reassign Incidents to Other Analysts | No | Yes |
-| Create / Edit / Enable / Disable Detection Rules | No | Yes |
-| Control Attack Simulator (Start/Stop/Trigger Spike) | No | Yes |
-| Manage Users & Roles | No | Yes |
+| Capability | User (`USER`) | Analyst (`ANALYST`) | Admin (`ADMIN`) |
+| :--- | :---: | :---: | :---: |
+| Self-Service Registration & Login | Yes | Yes | Yes |
+| View Own System's Logs & Condition (`/my-activity`) | Yes (own `system_id` only) | Yes | Yes |
+| View Own System's Resolved Archive (`/my-resolved`) | Yes (own `system_id` only) | Yes | Yes |
+| Activity Assistant Chatbot (`/my-chat`) | Yes (own system only) | Yes | Yes |
+| Trigger Sample Telemetry for Own System | Yes | Yes | Yes |
+| View Global Live Dashboard, Geo Map & All-System Logs | No (`403`) | Yes | Yes |
+| View All Incidents & Linked Evidence | No (`403`) | Yes | Yes |
+| Claim / Self-Assign Open Incidents | No (`403`) | Yes | Yes |
+| Transition Incident (`Open -> In Progress -> Resolved`) & Notes | No (`403`) | Yes (own/unassigned) | Yes (any incident) |
+| Reassign Incidents to Other Analysts | No | No | Yes |
+| Create / Edit / Enable / Disable Detection Rules | No | No | Yes |
+| Control Attack Simulator (Start/Stop/Trigger Spike) | No | No | Yes |
+| Manage Users, Roles & System IDs | No | No | Yes |
 
 ### 6.2 Rule-Based Threat Classification Engine
 
@@ -266,118 +292,90 @@ Each incident links to a deterministic remediation playbook based on `attack_typ
 
 ### 7.1 REST Endpoints (`/api/v1`)
 - **Auth:**
-  - `POST /auth/login` — Returns access/refresh JWT + user role.
+  - `POST /auth/register` — Self-service registration for `ADMIN`, `ANALYST`, or `USER` (auto-assigns `system_id` for `USER`), returns JWT pair + profile.
+  - `POST /auth/login` — Accepts username/email, password, and optional `role` check; returns access/refresh JWT + user profile.
   - `POST /auth/refresh` — Refreshes access token.
   - `GET /auth/me` — Current authenticated profile.
-- **Logs & Ingestion:**
-  - `POST /logs/ingest` — Accepts single or batch simulated logs (authenticated via simulator API key).
-  - `GET /logs` — Paginated query with filters (`attack_type`, `severity`, `source_ip`, `from`, `to`, `q`).
-- **Incidents:**
-  - `GET /incidents` — List/filter incidents (`status`, `severity`, `assigned_to`, `attack_type`).
+- **User System Portal & Chatbot (Authenticated):**
+  - `GET /my/logs` — Paginated logs strictly belonging to the signed-in user's system, enriched with live `condition` (`MONITORED`, `OPEN`, `IN_PROGRESS`, `RESOLVED`), assigned analyst, and resolution notes.
+  - `GET /my/summary` — User's personal log counts, condition breakdown, incident resolution progress (`solved_percentage`), and latest incidents.
+  - `GET /my/resolved-incidents` — User-scoped resolved incidents archive (`severity`, `attack_type`, `reopened_only` filters) with `reopen_count`, `resolved_count`, resolution notes, timings, and audit timeline.
+  - `POST /my/chat` — Activity Assistant chatbot answering questions about current activity condition, solved percentage, reopen counts, recent logs, assigned analysts, and remediation steps.
+  - `POST /my/simulate` — Generates a sample telemetry batch for the authenticated user's own `system_id`.
+- **Logs & Ingestion (Staff / Simulator):**
+  - `POST /logs/ingest` — Accepts single or batch simulated logs (authenticated via `X-Simulator-Key` or Admin JWT).
+  - `GET /logs` — Paginated global log query (`IsAnalystOrAdmin`) with filters (`attack_type`, `severity`, `source_ip`, `from`, `to`, `q`).
+- **Incidents (`IsAnalystOrAdmin`):**
+  - `GET /incidents` — List/filter incidents (`status`, `exclude_status`, `severity`, `assigned_to`, `attack_type`, `reopened_only`), returning `reopen_count`, `resolved_count`, `resolved_by_username`, `reopened_by_username`, `last_reopened_at`, `time_to_detect_seconds`, `time_to_resolve_seconds`, and `audit_logs`.
   - `GET /incidents/{id}` — Incident detail + correlated logs + audit history + remediation playbook.
-  - `PATCH /incidents/{id}` — Update status (`OPEN` -> `IN_PROGRESS` -> `RESOLVED`), assignee, or resolution notes (enforces valid transitions & RBAC).
-- **Analytics:**
+  - `PATCH /incidents/{id}` — Update status (`OPEN` <-> `IN_PROGRESS` <-> `RESOLVED`, tracking `reopen_count`/`resolved_count` & `REOPENED` audit logs), assignee, or resolution notes.
+- **Analytics (`IsAnalystOrAdmin`):**
   - `GET /analytics/summary` — Active incidents, logs/min, MTTD, MTTR, severity breakdown.
   - `GET /analytics/trends?range=1h|24h` — Time-bucketed attack counts by type.
   - `GET /analytics/top-ips` — Top attacker IPs with counts & GeoIP.
   - `GET /analytics/geo` — Country/coordinate aggregation for the Geo Attack Map.
   - `GET /analytics/analysts` — Incidents claimed/resolved and average MTTR per analyst.
-- **Admin Only:**
+- **Admin Only (`IsAdmin`):**
   - `GET/POST/PATCH/DELETE /admin/rules` — Manage threat classification rules.
-  - `GET/POST/PATCH /admin/users` — Manage Admin/Analyst users.
-  - `POST /admin/simulator/mode` — Toggle simulator intensity (`idle` | `normal` | `spike` | `custom_attack`).
+  - `GET/POST/PATCH /admin/users` — Manage Admin/Analyst/User accounts, roles, and `system_id`.
+  - `POST /admin/simulator/mode` — Toggle simulator intensity (`idle` | `normal` | `spike` | `custom_attack`) and trigger bursts.
 
 ### 7.2 WebSocket Endpoint (`/ws/soc/`)
-Authenticated via JWT query param or first-frame auth message. Server pushes JSON envelopes:
-- `log.new` — Newly enriched attack log for the Live Log Stream.
-- `incident.created` / `incident.updated` — Real-time incident queue updates.
-- `metrics.tick` — Periodic (e.g., every 2s) summary KPI snapshot.
-- `anomaly.spike` — Alert banner payload `{ current_rate, baseline_mean, z_score, timestamp }`.
+Authenticated via JWT query param or first-frame auth message.
+- **Staff (`ADMIN` / `ANALYST`)** join `soc_events` and receive all `log.new`, `incident.created`, `incident.updated`, `metrics.tick`, and `anomaly.spike` events.
+- **End Users (`USER`)** join only `soc_user_<user_id>` and receive real-time `log.new` and `incident.*` updates scoped exclusively to their own system.
 
 ---
 
-## 8. Phased Implementation Plan & Team Work Split
+## 8. Running, Seeding & Verification
 
-The build is divided into **7 structured phases** (Phase 0 to Phase 6) designed so **Team Leader (Himanshi)** and **Team Member (Haveesh)** can parallelize backend/pipeline work with frontend/UI work cleanly.
+### 8.1 Docker Compose (Full Stack)
+```powershell
+Copy-Item .env.example .env
+.\start-docker.ps1
+# or: docker compose up --build
+```
+Runs PostgreSQL 16, MongoDB 7, Redis 7, Django/Daphne (`8000`), Celery Worker & Beat, Attack Simulator, and Vite Frontend (`5173`).
 
-> **Suggested Ownership Convention:**
-> - **Owner A (Backend, Detection Engine & Infra Lead)** — Focuses on API, databases, rule engine, worker pipeline, WebSocket broadcaster, CI/CD.
-> - **Owner B (Frontend, Visualization & Simulator Lead)** — Focuses on React/TS UI, live dashboards, Geo map, incident workflow UX, and Attack Log Simulator.
-> *(Both members review each other's PRs and integrate end-to-end at the end of each phase.)*
+### 8.2 Local Windows Development (SQLite + In-Memory Channels)
+```powershell
+# Terminal 1 — Backend
+cd backend
+$env:USE_SQLITE="True"; $env:CHANNEL_BACKEND="memory"
+.venv\Scripts\python.exe manage.py migrate
+.venv\Scripts\python.exe manage.py seed_soc
+.venv\Scripts\daphne.exe -b 127.0.0.1 -p 8000 config.asgi:application
 
-### Phase 0: Repository Setup & Environment Foundation
-- **Goals:** Agree on API contracts, spin up local infrastructure, and bootstrap empty backend/frontend apps.
-- **Tasks:**
-  1. Finalize `.env.example` and `infra/docker-compose.yml` (PostgreSQL, MongoDB, Redis).
-  2. Bootstrap Django project (`config/`, `apps/`, DRF, Channels, Celery) in `backend/`.
-  3. Bootstrap React + TypeScript + Vite + Tailwind CSS in `frontend/`.
-  4. Configure shared linting/formatting (`ruff` for Python, `eslint` + `prettier` for TypeScript).
-- **Done Criteria:** Running `docker compose up` starts Postgres, Mongo, Redis, Backend health check (`/api/v1/health`), and Frontend dev server without errors.
+# Terminal 2 — Frontend
+cd frontend
+npm run dev
 
-### Phase 1: Authentication, RBAC & Core Data Models
-- **Goals:** Secure login, role enforcement (`ADMIN` vs `ANALYST`), and base PostgreSQL/MongoDB schemas.
-- **Tasks:**
-  - *Backend:* Implement `accounts` app (JWT login/refresh, custom `User` with `role`, DRF permission classes `IsAdmin`, `IsAnalystOrAdmin`). Create migrations for `users`, `detection_rules`, `incidents`, `incident_audit_logs`, `remediation_playbooks`. Seed default Admin, 2 Analysts, and remediation playbooks.
-  - *Frontend:* Build `LoginPage`, auth state store, protected routes, role-based navigation sidebar, and API client with automatic token attachment.
-- **Done Criteria:** Admin and Analyst users can log in; Admin-only endpoints return `403 Forbidden` for Analysts; seeded playbooks exist in PostgreSQL.
+# Terminal 3 — Attack Simulator
+cd simulator
+$env:BACKEND_URL="http://127.0.0.1:8000"
+python main.py
+```
 
-### Phase 2: Attack Log Simulator & Asynchronous Ingestion Pipeline
-- **Goals:** Continuous realistic attack generation and non-blocking log storage in MongoDB.
-- **Tasks:**
-  - *Simulator:* Build `simulator/` generators for `XSS`, `SQLI`, `PORT_SCAN`, and `BRUTE_FORCE` using `ip_geo_pool.json` and configurable emission modes (`normal`, `spike`).
-  - *Backend:* Build `POST /api/v1/logs/ingest` -> Celery/Redis queue -> worker that enriches GeoIP, writes to MongoDB `attack_logs`, and exposes `GET /api/v1/logs` with filters/pagination.
-  - *Frontend:* Build `LiveLogsPage` with filter controls (severity, attack type, IP search) backed by REST pagination.
-- **Done Criteria:** Simulator generates steady attack traffic; logs appear in MongoDB within `< 1s` and render cleanly in the UI table.
+### 8.3 Demo Credentials (`seed_soc`)
 
-### Phase 3: Threat Classification Engine & Incident Management Lifecycle
-- **Goals:** Turn raw attack logs into actionable incidents and manage their full lifecycle.
-- **Tasks:**
-  - *Backend:* Implement Redis sliding-window counters and rule evaluation inside `detection/`; implement incident creation + deduplication cooldown + `event_count` bumping; build `incidents/` REST API (`GET`, `PATCH` status transitions `Open -> In Progress -> Resolved`, assignment, resolution notes, audit trail).
-  - *Frontend:* Build `IncidentsPage` (status tabs, severity badges, quick "Claim" button) and `IncidentDetailPage` (correlated log evidence, state transition controls, audit timeline, and **Automated Remediation Suggestions** panel).
-- **Done Criteria:** Running a brute-force burst automatically creates a single deduplicated `HIGH` incident; an Analyst can claim it (`In Progress`), view OWASP/MITRE remediation steps, and resolve it (`Resolved`) with notes.
+| Role | Username | Password | System ID | Capabilities |
+| :--- | :--- | :--- | :--- | :--- |
+| **Admin** | `admin` | `Admin@12345` | — | Full access, Rule CRUD, Simulator bursts, User/RBAC management |
+| **Analyst** | `analyst1` | `Analyst@12345` | — | Live Dashboard, Live Logs, Claim & Resolve Incidents |
+| **Analyst** | `analyst2` | `Analyst@12345` | — | Live Dashboard, Live Logs, Claim & Resolve Incidents |
+| **User** | `user1` | `User@12345` | `sys-user1` | Own system's logs & conditions (`/my-activity`) + Activity Chatbot |
+| **User** | `user2` | `User@12345` | `sys-user2` | Own system's logs & conditions (`/my-activity`) + Activity Chatbot |
 
-### Phase 4: Real-Time WebSockets & Live SOC Dashboards
-- **Goals:** Replace polling with live streaming and deliver rich security intelligence charts.
-- **Tasks:**
-  - *Backend:* Configure Django Channels + Redis channel layer (`/ws/soc/`); emit `log.new`, `incident.created`, `incident.updated`, and `metrics.tick`; build `analytics/` endpoints with Redis caching (attack trends, severity donut, top attacker IPs, MTTD/MTTR, analyst activity).
-  - *Frontend:* Connect `websocket.ts` client with auto-reconnect; upgrade `LiveLogsPage` to stream live incoming logs; build `DashboardPage` with KPI cards (Active Incidents, Events/min, MTTD, MTTR), Attack Trends line/area chart, Severity Distribution chart, Top Attacker IPs table, and Analyst Activity widget.
-- **Done Criteria:** Dashboard charts, KPIs, and live log tail update in real time without page refresh as the simulator runs.
-
-### Phase 5: Advanced Detection — Anomaly Spikes, Geo Map & Admin Console
-- **Goals:** Complete the differentiator features highlighted in the abstract.
-- **Tasks:**
-  - *Backend:* Implement rolling baseline Z-score/EWMA anomaly detector (`rate:minute:*`) emitting `anomaly.spike` alerts; implement `GET /api/v1/analytics/geo`; add Admin APIs for rule CRUD (`/admin/rules`), user management (`/admin/users`), and simulator mode control (`/admin/simulator/mode`).
-  - *Frontend:* Build `GeoAttackMap` (plotting source attack origins & intensity); add real-time Anomaly Spike alert banner/toast; build `RulesAdminPage` (edit thresholds, toggle rules, trigger "Simulate Attack Burst" button for live demos) and `UsersAdminPage`.
-- **Done Criteria:** Triggering "Simulate Attack Burst" from the Admin panel visibly spikes traffic on the trend chart, fires an anomaly spike alert banner, lights up the Geo Map, and escalates incidents automatically.
-
-### Phase 6: Testing, DevOps CI/CD & Demo Polish
-- **Goals:** Harden reliability, automate checks, and prepare a bulletproof hackathon presentation.
-- **Tasks:**
-  1. Write backend unit & integration tests (`pytest`): RBAC permissions, sliding-window rule triggering, cooldown deduplication, incident state machine, anomaly spike math.
-  2. Write frontend component/smoke tests (`Vitest` / `React Testing Library`) + production Docker build check.
-  3. Set up `.github/workflows/ci.yml` to run backend tests, frontend type-check/build, and linters on every push/PR.
-  4. Write a concise `README.md` with setup instructions, architecture diagram, default demo credentials, and screenshots.
-  5. Rehearse a 5-minute end-to-end live demo script.
-- **Done Criteria:** Green CI pipeline, clean `docker compose up --build` from scratch, zero console/runtime errors during a 5-minute burst demo.
+### 8.4 Automated Checks
+- **Backend (`pytest`):** `USE_SQLITE=True CHANNEL_BACKEND=memory pytest -v` (15 test cases covering auth/register, 3-role RBAC isolation, user-scoped logs/conditions, chatbot replies, sliding-window detection, anomaly spikes, incident lifecycle, and multi-reopen resolved archive tracking).
+- **Frontend (`eslint` + `tsc` + `vite build`):** `npm run lint && npm run build`.
 
 ---
 
-## 9. Testing & Verification Strategy
+## 9. Live Demo Walkthrough (5-Minute Script)
 
-| Test Layer | What to Verify | Tools |
-| :--- | :--- | :--- |
-| **Backend Unit Tests** | Rule threshold evaluation, cooldown deduplication, Z-score anomaly calculation, state transition validation (`Resolved` cannot jump back arbitrarily without rules). | `pytest`, `pytest-django`, `fakeredis` |
-| **API & RBAC Integration** | Login/JWT flow, `403` when Analyst hits `/admin/*`, log ingestion -> Mongo write, incident assignment & audit log creation. | DRF `APIClient`, `pytest` |
-| **WebSocket Tests** | Authenticated WS connection succeeds, unauthenticated rejected, `incident.created` reaches subscribed clients. | `channels.testing.WebsocketCommunicator` |
-| **Frontend Checks** | TypeScript strict compilation (`tsc --noEmit`), production Vite bundle (`npm run build`), key UI state renders. | `tsc`, `eslint`, `vitest` |
-| **End-to-End Demo Test** | Full Docker Compose stack running -> trigger burst -> verify log -> incident -> remediation -> resolution -> MTTD/MTTR update. | Manual / Playwright smoke test |
-
----
-
-## 10. Hackathon Live Demo Script (5-Minute Walkthrough)
-
-1. **Login & RBAC (30s):** Sign in as **Analyst** first to show streamlined triage view (Admin tabs hidden), then switch/demonstrate **Admin** capabilities.
-2. **Live Dashboard & Geo Map (60s):** Show steady simulated traffic streaming in real time—attack trends, severity split, top attacker IPs, and global Geo Map markers.
-3. **Trigger Attack Burst & Anomaly Spike (90s):** From Admin Simulator Controls, trigger a coordinated **Brute Force + SQLi Burst**. Watch the events/min surge, the **Anomaly Spike Banner** trigger, and new `HIGH`/`CRITICAL` incidents appear instantaneously.
-4. **Incident Lifecycle & Automated Remediation (90s):** Claim an open SQLi incident (`Open -> In Progress`), inspect correlated raw MongoDB logs, review the **OWASP A03 / MITRE ATT&CK** remediation checklist, add resolution notes, and mark it `Resolved`.
-5. **Metrics Impact (30s):** Return to the Dashboard to show updated **Active Incidents**, **Analyst Activity**, and **MTTR** metrics reflected live.
+1. **Register & Login (30s):** Demonstrate **Register** (creating a `User`, `Analyst`, or `Admin` account) and **Sign In** with role verification.
+2. **User Portal & Activity Chatbot (60s):** Sign in as **`user1`** (`User@12345`), inspect logs strictly from `sys-user1` with their live conditions (`Monitored`, `Flagged (Open)`, `Under Investigation`, `Solved / Resolved`), and ask the **Activity Assistant** *"What is the condition of my activity right now?"* and *"How much has been solved?"*.
+3. **Live SOC Dashboard & Geo Map (60s):** Sign in as **`analyst1`** or **`admin`** to view global attack trends, severity split, top attacker IPs, and Geo Map markers.
+4. **Trigger Attack Burst & Anomaly Spike (60s):** From Admin Simulator Controls, click **Trigger Attack Burst** and watch live logs, spike alerts, and `HIGH`/`CRITICAL` incidents escalate.
+5. **Claim, Remediate & Verify Solved Progress (60s):** Claim an incident affecting `sys-user1` (`Open -> In Progress`), review the **OWASP / MITRE ATT&CK** playbook, add resolution notes, mark **Resolved**, and switch back to `user1` to see **Solved Progress** and the chatbot reflect the resolution immediately.

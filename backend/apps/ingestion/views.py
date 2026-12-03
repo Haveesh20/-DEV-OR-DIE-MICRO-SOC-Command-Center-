@@ -11,13 +11,19 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAnalystOrAdmin
+from apps.incidents.models import Incident
+from apps.incidents.serializers import IncidentListSerializer
 from apps.ingestion.chatbot import generate_user_chatbot_reply
 from apps.ingestion.geoip import CURATED_GEO_IP_MAP
 from apps.ingestion.models import AttackLogRecord
 from apps.ingestion.mongo import get_attack_logs_collection
 from apps.ingestion.redis_client import get_redis
 from apps.ingestion.serializers import AttackLogEventSerializer
-from apps.ingestion.services import get_user_activity_summary, get_user_logs
+from apps.ingestion.services import (
+    get_user_activity_summary,
+    get_user_logs,
+    user_incident_queryset,
+)
 from apps.ingestion.tasks import process_attack_logs_batch, process_single_log_sync
 
 logger = logging.getLogger(__name__)
@@ -249,6 +255,30 @@ class UserMySummaryView(APIView):
 
     def get(self, request):
         return Response(get_user_activity_summary(request.user))
+
+
+class UserMyResolvedIncidentsView(APIView):
+    """Returns resolved incidents strictly for the authenticated user's system with tracking."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = (
+            user_incident_queryset(request.user)
+            .filter(status=Incident.Status.RESOLVED)
+            .order_by("-resolved_at", "-detected_at")
+        )
+        severity = request.query_params.get("severity")
+        if severity:
+            qs = qs.filter(severity=severity)
+        attack_type = request.query_params.get("attack_type")
+        if attack_type:
+            qs = qs.filter(attack_type=attack_type)
+        if request.query_params.get("reopened_only") == "true":
+            qs = qs.filter(reopen_count__gt=0)
+
+        results = IncidentListSerializer(qs, many=True).data
+        return Response({"count": len(results), "results": results})
 
 
 class UserActivityChatView(APIView):

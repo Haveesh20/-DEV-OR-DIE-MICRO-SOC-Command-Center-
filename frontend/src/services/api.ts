@@ -199,6 +199,18 @@ export const api = {
 
   getMySummary: () => request<UserActivitySummary>("/my/summary"),
 
+  getMyResolvedIncidents: (params: {
+    severity?: string;
+    attack_type?: string;
+    reopened_only?: boolean;
+  }) =>
+    request<{ count: number; results: Incident[] }>(
+      `/my/resolved-incidents${buildQuery({
+        ...params,
+        reopened_only: params.reopened_only ? "true" : undefined,
+      })}`,
+    ),
+
   askChatbot: (message: string) =>
     request<ChatbotReply>("/my/chat", {
       method: "POST",
@@ -223,11 +235,19 @@ export const api = {
   // Incidents
   listIncidents: (params: {
     status?: string;
+    exclude_status?: string;
     severity?: string;
     attack_type?: string;
     assigned_to?: string;
+    reopened_only?: boolean;
     page?: number;
-  }) => request<{ count: number; results: Incident[] }>(`/incidents${buildQuery(params)}`),
+  }) =>
+    request<{ count: number; results: Incident[] }>(
+      `/incidents${buildQuery({
+        ...params,
+        reopened_only: params.reopened_only ? "true" : undefined,
+      })}`,
+    ),
 
   getIncident: (id: string) => request<IncidentDetail>(`/incidents/${id}`),
 

@@ -22,7 +22,9 @@ class RemediationPlaybookSerializer(serializers.ModelSerializer):
 
 
 class IncidentAuditLogSerializer(serializers.ModelSerializer):
-    actor_username = serializers.CharField(source="actor.username", read_only=True, default="system")
+    actor_username = serializers.CharField(
+        source="actor.username", read_only=True, default="system"
+    )
 
     class Meta:
         model = IncidentAuditLog
@@ -36,7 +38,16 @@ class IncidentListSerializer(serializers.ModelSerializer):
     affected_user_username = serializers.CharField(
         source="affected_user.username", read_only=True, default=None
     )
+    resolved_by_username = serializers.CharField(
+        source="resolved_by.username", read_only=True, default=None
+    )
+    reopened_by_username = serializers.CharField(
+        source="reopened_by.username", read_only=True, default=None
+    )
     rule_name = serializers.CharField(source="rule.name", read_only=True, default=None)
+    time_to_detect_seconds = serializers.SerializerMethodField()
+    time_to_resolve_seconds = serializers.SerializerMethodField()
+    audit_logs = IncidentAuditLogSerializer(many=True, read_only=True)
 
     class Meta:
         model = Incident
@@ -55,24 +66,42 @@ class IncidentListSerializer(serializers.ModelSerializer):
             "rule_name",
             "assigned_to",
             "assigned_to_username",
+            "resolved_by",
+            "resolved_by_username",
+            "reopened_by",
+            "reopened_by_username",
             "event_count",
             "detected_at",
             "acknowledged_at",
             "resolved_at",
+            "last_reopened_at",
+            "resolution_notes",
+            "reopen_count",
+            "resolved_count",
+            "time_to_detect_seconds",
+            "time_to_resolve_seconds",
+            "audit_logs",
         )
+
+    def get_time_to_detect_seconds(self, obj: Incident) -> float | None:
+        if obj.acknowledged_at and obj.detected_at:
+            return round((obj.acknowledged_at - obj.detected_at).total_seconds(), 1)
+        return None
+
+    def get_time_to_resolve_seconds(self, obj: Incident) -> float | None:
+        if obj.resolved_at and obj.detected_at:
+            return round((obj.resolved_at - obj.detected_at).total_seconds(), 1)
+        return None
 
 
 class IncidentDetailSerializer(IncidentListSerializer):
     remediation = RemediationPlaybookSerializer(read_only=True)
-    audit_logs = IncidentAuditLogSerializer(many=True, read_only=True)
     correlated_logs = serializers.SerializerMethodField()
 
     class Meta(IncidentListSerializer.Meta):
         fields = IncidentListSerializer.Meta.fields + (
             "sample_log_ids",
-            "resolution_notes",
             "remediation",
-            "audit_logs",
             "correlated_logs",
         )
 
