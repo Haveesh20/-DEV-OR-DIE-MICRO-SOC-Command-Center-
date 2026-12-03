@@ -3,7 +3,7 @@ import type { Severity } from "../../types/soc";
 const STYLES: Record<Severity, string> = {
   CRITICAL: "border-rose-500/40 bg-rose-500/15 text-rose-300",
   HIGH: "border-orange-500/40 bg-orange-500/15 text-orange-300",
-  MEDIUM: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  MEDIUM: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
   LOW: "border-sky-500/40 bg-sky-500/15 text-sky-300",
 };
 

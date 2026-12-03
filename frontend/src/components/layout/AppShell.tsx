@@ -1,10 +1,11 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Activity,
   AlertOctagon,
   AlertTriangle,
+  Bell,
   Bot,
   CheckCircle2,
+  ChevronDown,
   LayoutDashboard,
   LogOut,
   Monitor,
@@ -14,7 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../app/authContext";
 import { useSOCWebSocket, type WSEnvelope } from "../../services/websocket";
@@ -36,9 +37,18 @@ const userNavItems = [
   { to: "/my-chat", label: "Activity Chatbot", icon: Bot, adminOnly: false },
 ];
 
+const AVATAR_RING: Record<string, string> = {
+  ADMIN: "from-emerald-400 to-teal-500 text-zinc-950",
+  ANALYST: "from-cyan-400 to-sky-500 text-zinc-950",
+  USER: "from-emerald-400 to-teal-500 text-zinc-950",
+};
+
 export function AppShell() {
   const { user, isAdmin, isEndUser, logout } = useAuth();
+  const navigate = useNavigate();
   const [spikeAlert, setSpikeAlert] = useState<AnomalySpikeEvent | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
 
   const navItems = isEndUser
     ? userNavItems
@@ -52,27 +62,46 @@ export function AppShell() {
 
   const wsStatus = useSOCWebSocket(handleGlobalWsEvent);
 
-  const statusBadge =
+  useEffect(() => {
+    const onClickOutside = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, []);
+
+  const handleLogout = () => {
+    setProfileOpen(false);
+    logout();
+    navigate("/login", { replace: true });
+  };
+
+  const initials = user?.username ? user.username.slice(0, 2).toUpperCase() : "SO";
+  const avatarGradient = (user && AVATAR_RING[user.role]) || AVATAR_RING.USER;
+
+  const statusDot =
     wsStatus === "connected"
-      ? { dot: "bg-emerald-400", text: "text-emerald-400", label: "Live Stream Connected" }
+      ? "bg-emerald-400"
       : wsStatus === "connecting"
-        ? { dot: "bg-amber-400", text: "text-amber-400", label: "Connecting Stream..." }
-        : { dot: "bg-slate-500", text: "text-slate-400", label: "Stream Reconnecting" };
+        ? "bg-emerald-400"
+        : "bg-zinc-500";
 
   return (
-    <div className="flex min-h-screen bg-slate-950 text-slate-100">
-      <aside className="flex w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-900/70">
-        <div className="flex items-center gap-3 border-b border-slate-800 px-5 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-400">
-            <Shield className="h-5 w-5" />
+    <div className="flex min-h-screen flex-col bg-[#070708] text-zinc-100">
+      {/* Top Floating Pill Header */}
+      <header className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 pt-5 pb-2">
+        {/* Brand Pill: SOC */}
+        <div className="flex items-center gap-3 rounded-full border border-white/[0.14] bg-[#141416] px-4 py-2 shadow-lg">
+          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+            <Shield className="h-4 w-4" />
           </div>
-          <div>
-            <div className="text-sm font-bold tracking-wide text-slate-100">SOC SENTINEL</div>
-            <div className="text-[11px] text-slate-400">Micro-SOC Command Center</div>
-          </div>
+          <span className="text-base font-bold tracking-tight text-white">SOC</span>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        {/* Center Navigation Pills */}
+        <nav className="flex flex-wrap items-center gap-1 rounded-full border border-white/[0.14] bg-[#141416] p-1.5 shadow-lg">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -81,55 +110,105 @@ export function AppShell() {
                 to={item.to}
                 end={item.to === "/" || item.to === "/incidents"}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                  `flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition ${
                     isActive
-                      ? "bg-cyan-500/15 text-cyan-300"
-                      : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
+                      ? "bg-emerald-400 font-semibold text-zinc-950 shadow-sm"
+                      : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
                   }`
                 }
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5" />
                 <span>{item.label}</span>
               </NavLink>
             );
           })}
         </nav>
 
-        <div className="border-t border-slate-800 p-4">
-          {user && (
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="truncate text-sm font-medium text-slate-200">{user.username}</div>
-                <div className="truncate text-xs text-slate-400">
-                  {user.system_id ? `System: ${user.system_id}` : user.email}
-                </div>
-              </div>
-              <RoleBadge role={user.role} />
-            </div>
-          )}
+        {/* Right Controls: Live Status + Bell + Profile Circle */}
+        <div className="flex items-center gap-2.5">
+          <div
+            title={`WebSocket: ${wsStatus}`}
+            className="hidden items-center gap-2 rounded-full border border-white/[0.06] bg-[#141416] px-3.5 py-2 text-xs text-zinc-300 sm:flex"
+          >
+            <span className={`h-2 w-2 rounded-full ${statusDot}`} />
+            <span className="font-medium">
+              {wsStatus === "connected" ? "Live" : wsStatus === "connecting" ? "Syncing" : "Offline"}
+            </span>
+          </div>
+
           <button
             type="button"
-            onClick={logout}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-300"
+            onClick={() => navigate(isEndUser ? "/my-activity" : "/incidents")}
+            title="Alerts & Incidents"
+            className="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.06] bg-[#141416] text-zinc-300 transition hover:border-white/20 hover:text-white"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
+            <Bell className="h-4 w-4" />
+            {spikeAlert && (
+              <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-rose-500" />
+            )}
           </button>
-        </div>
-      </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between border-b border-slate-800 bg-slate-900/40 px-6">
-          <div className="flex items-center gap-2.5 text-xs">
-            <Activity className={`h-4 w-4 ${statusBadge.text}`} />
-            <span className={`h-2 w-2 rounded-full ${statusBadge.dot}`} />
-            <span className={`font-medium ${statusBadge.text}`}>{statusBadge.label}</span>
+          {/* Profile Avatar Circle + Dropdown */}
+          <div className="relative" ref={profileRef}>
+            <button
+              type="button"
+              onClick={() => setProfileOpen((o) => !o)}
+              aria-label="Open account menu"
+              className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#141416] p-1 pr-2.5 transition hover:border-white/25"
+            >
+              <div
+                className={`flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br text-xs font-bold ${avatarGradient}`}
+              >
+                {initials}
+              </div>
+              <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+            </button>
+
+            {profileOpen && user && (
+              <div className="absolute right-0 z-50 mt-2 w-64 rounded-2xl border border-white/[0.08] bg-[#161618] p-4 shadow-2xl">
+                <div className="flex items-center gap-3 border-b border-white/[0.06] pb-3">
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-bold ${avatarGradient}`}
+                  >
+                    {initials}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-white">
+                      {user.username}
+                    </div>
+                    <div className="truncate text-xs text-zinc-400">{user.email}</div>
+                  </div>
+                </div>
+
+                <div className="my-3 flex items-center justify-between text-xs">
+                  <span className="text-zinc-400">Account Type</span>
+                  <RoleBadge role={user.role} />
+                </div>
+
+                {user.system_id && (
+                  <div className="mb-3 flex items-center justify-between text-xs">
+                    <span className="text-zinc-400">System ID</span>
+                    <span className="font-mono text-zinc-200">{user.system_id}</span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Log Out
+                </button>
+              </div>
+            )}
           </div>
-          <div className="text-xs text-slate-500">Team Estus — DEV OR DIE</div>
-        </header>
+        </div>
+      </header>
 
-        {spikeAlert && (
-          <div className="flex items-center justify-between border-b border-rose-500/40 bg-rose-500/15 px-6 py-2.5 text-xs text-rose-200">
+      {spikeAlert && (
+        <div className="mx-auto mt-2 w-full max-w-[1440px] px-6">
+          <div className="flex items-center justify-between rounded-2xl border border-rose-500/40 bg-rose-500/15 px-5 py-2.5 text-xs text-rose-200">
             <div className="flex items-center gap-2">
               <AlertOctagon className="h-4 w-4 shrink-0 text-rose-400" />
               <span>
@@ -140,18 +219,18 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setSpikeAlert(null)}
-              className="rounded p-1 text-rose-300 hover:bg-rose-500/20"
+              className="rounded-full p-1 text-rose-300 hover:bg-rose-500/20"
               aria-label="Dismiss anomaly alert"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-        )}
+        </div>
+      )}
 
-        <main className="flex-1 p-6">
-          <Outlet />
-        </main>
-      </div>
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-5">
+        <Outlet />
+      </main>
     </div>
   );
 }

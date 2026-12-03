@@ -29,7 +29,7 @@ const CONDITION_BADGE: Record<LogCondition, { style: string; label: string }> = 
     label: "Flagged (Open)",
   },
   IN_PROGRESS: {
-    style: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+    style: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
     label: "Under Investigation",
   },
   RESOLVED: {
@@ -122,7 +122,7 @@ export function UserActivityPage() {
     incStats.open > 0
       ? { text: "Attention Needed", color: "text-rose-400" }
       : incStats.in_progress > 0
-        ? { text: "Under Investigation", color: "text-amber-400" }
+        ? { text: "Under Investigation", color: "text-emerald-400" }
         : incStats.total > 0
           ? { text: "All Solved", color: "text-emerald-400" }
           : { text: "Clear / Monitored", color: "text-cyan-400" };
@@ -419,7 +419,7 @@ export function UserActivityPage() {
                       </span>
                       <span>Detected: {new Date(inc.detected_at).toLocaleString()}</span>
                       {(inc.reopen_count || 0) > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                           <RotateCcw className="h-2.5 w-2.5" />
                           Reopened {inc.reopen_count}×
                         </span>

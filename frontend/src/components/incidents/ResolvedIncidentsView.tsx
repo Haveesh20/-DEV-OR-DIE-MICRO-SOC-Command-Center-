@@ -126,14 +126,14 @@ export function ResolvedIncidentsView({
         <div>
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-            <h1 className="text-xl font-semibold text-slate-100">{title}</h1>
+            <h1 className="text-xl font-semibold text-white">{title}</h1>
           </div>
-          <p className="mt-0.5 text-sm text-slate-400">{subtitle}</p>
+          <p className="mt-0.5 text-sm text-zinc-400">{subtitle}</p>
         </div>
 
         <Link
           to={backTo}
-          className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-500/40"
+          className="rounded-lg border border-white/[0.14] bg-[#1c1c1f] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-white/30"
         >
           {backLabel}
         </Link>
@@ -141,49 +141,49 @@ export function ResolvedIncidentsView({
 
       {/* Summary KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-3xl border border-white/[0.14] bg-[#141416] shadow-xl p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Resolved Incidents</span>
             <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           </div>
           <div className="mt-2 text-2xl font-bold text-emerald-400">{totalResolved}</div>
-          <div className="mt-1 text-xs text-slate-500">Shown in archive</div>
+          <div className="mt-1 text-xs text-zinc-500">Shown in archive</div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-3xl border border-white/[0.14] bg-[#141416] shadow-xl p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Reopened &amp; Re-Resolved</span>
-            <RotateCcw className="h-4 w-4 text-amber-400" />
+            <RotateCcw className="h-4 w-4 text-emerald-400" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-amber-300">{reopenedIncidentsCount}</div>
-          <div className="mt-1 text-xs text-slate-500">Incidents reopened at least once</div>
+          <div className="mt-2 text-2xl font-bold text-emerald-300">{reopenedIncidentsCount}</div>
+          <div className="mt-1 text-xs text-zinc-500">Incidents reopened at least once</div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-3xl border border-white/[0.14] bg-[#141416] shadow-xl p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Total Reopen Events</span>
             <History className="h-4 w-4 text-rose-400" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-slate-100">{totalReopenEvents}</div>
-          <div className="mt-1 text-xs text-slate-500">Cumulative reopens tracked</div>
+          <div className="mt-2 text-2xl font-bold text-white">{totalReopenEvents}</div>
+          <div className="mt-1 text-xs text-zinc-500">Cumulative reopens tracked</div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-3xl border border-white/[0.14] bg-[#141416] shadow-xl p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Avg Time to Resolve</span>
-            <Clock className="h-4 w-4 text-cyan-400" />
+            <Clock className="h-4 w-4 text-zinc-200" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-cyan-300">{formatDuration(avgTtr)}</div>
-          <div className="mt-1 text-xs text-slate-500">Detected → Latest resolution</div>
+          <div className="mt-2 text-2xl font-bold text-zinc-200">{formatDuration(avgTtr)}</div>
+          <div className="mt-1 text-xs text-zinc-500">Detected → Latest resolution</div>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs">
+      <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-white/[0.14] bg-[#141416] shadow-xl p-3 text-xs">
         <select
           value={severityFilter}
           onChange={(e) => setSeverityFilter(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200"
+          className="rounded-lg border border-white/[0.14] bg-[#1c1c1f] px-3 py-1.5 text-zinc-200"
         >
           <option value="">All Severities</option>
           <option value="CRITICAL">Critical</option>
@@ -195,7 +195,7 @@ export function ResolvedIncidentsView({
         <select
           value={attackTypeFilter}
           onChange={(e) => setAttackTypeFilter(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200"
+          className="rounded-lg border border-white/[0.14] bg-[#1c1c1f] px-3 py-1.5 text-zinc-200"
         >
           <option value="">All Attack Types</option>
           <option value="BRUTE_FORCE">Brute Force</option>
@@ -210,8 +210,8 @@ export function ResolvedIncidentsView({
           onClick={() => setReopenedOnly((v) => !v)}
           className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-medium transition ${
             reopenedOnly
-              ? "border-amber-500/50 bg-amber-500/20 text-amber-300"
-              : "border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-600"
+              ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
+              : "border-white/[0.14] bg-[#1c1c1f] text-zinc-300 hover:border-slate-600"
           }`}
         >
           <RotateCcw className="h-3.5 w-3.5" />
@@ -220,9 +220,9 @@ export function ResolvedIncidentsView({
       </div>
 
       {/* Resolved Incidents Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
+      <div className="overflow-x-auto rounded-3xl border border-white/[0.14] bg-[#141416] shadow-xl">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-800 bg-slate-900 text-slate-400">
+          <thead className="border-b border-white/[0.12] bg-[#1c1c1f] text-zinc-400">
             <tr>
               <th className="px-4 py-3">Incident &amp; System</th>
               <th className="px-4 py-3">Type / Severity</th>
@@ -232,28 +232,28 @@ export function ResolvedIncidentsView({
               <th className="px-4 py-3 text-right">Tracking</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/70">
+          <tbody className="divide-y divide-white/[0.07]">
             {incidents.map((inc) => {
               const isExpanded = Boolean(expandedIds[inc.id]);
               const logs = inc.audit_logs || [];
               return (
                 <Fragment key={inc.id}>
-                  <tr className="align-top hover:bg-slate-800/30">
+                  <tr className="align-top hover:bg-white/[0.03]">
                     <td className="px-4 py-3">
                       {allowStaffActions ? (
                         <Link
                           to={`/incidents/${inc.id}`}
-                          className="font-medium text-slate-100 hover:text-cyan-300"
+                          className="font-medium text-white hover:text-zinc-200"
                         >
                           {inc.title}
                         </Link>
                       ) : (
-                        <div className="font-medium text-slate-100">{inc.title}</div>
+                        <div className="font-medium text-white">{inc.title}</div>
                       )}
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
                         <span className="font-mono">{inc.source_ip || "Cluster"}</span>
                         {inc.system_id && (
-                          <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-emerald-300">
+                          <span className="rounded bg-[#27272a] px-1.5 py-0.5 font-mono text-emerald-300">
                             {inc.system_id}
                           </span>
                         )}
@@ -262,7 +262,7 @@ export function ResolvedIncidentsView({
                     </td>
 
                     <td className="px-4 py-3">
-                      <div className="font-medium text-cyan-300">{inc.attack_type}</div>
+                      <div className="font-medium text-zinc-200">{inc.attack_type}</div>
                       <div className="mt-1 flex items-center gap-1.5">
                         <SeverityBadge severity={inc.severity} />
                         <StatusPill status={inc.status} />
@@ -273,48 +273,48 @@ export function ResolvedIncidentsView({
                       <span
                         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                           inc.reopen_count > 0
-                            ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
                             : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                         }`}
                       >
                         {inc.reopen_count > 0 && <RotateCcw className="h-3 w-3" />}
                         {reopenLabel(inc.reopen_count)}
                       </span>
-                      <div className="mt-1 text-[11px] text-slate-400">
+                      <div className="mt-1 text-[11px] text-zinc-400">
                         Resolved {inc.resolved_count || 1} time
                         {(inc.resolved_count || 1) === 1 ? "" : "s"}
                       </div>
                       {inc.last_reopened_at && (
-                        <div className="mt-0.5 text-[10px] text-amber-300/80">
+                        <div className="mt-0.5 text-[10px] text-emerald-300/80">
                           Last reopened: {new Date(inc.last_reopened_at).toLocaleString()}
                           {inc.reopened_by_username ? ` by ${inc.reopened_by_username}` : ""}
                         </div>
                       )}
                     </td>
 
-                    <td className="px-4 py-3 text-[11px] text-slate-300">
+                    <td className="px-4 py-3 text-[11px] text-zinc-300">
                       <div>
-                        <span className="text-slate-500">Resolved by:</span>{" "}
+                        <span className="text-zinc-500">Resolved by:</span>{" "}
                         <span className="font-medium text-emerald-300">
                           {inc.resolved_by_username || inc.assigned_to_username || "SOC Staff"}
                         </span>
                       </div>
                       {inc.resolved_at && (
-                        <div className="mt-0.5 text-slate-400">
+                        <div className="mt-0.5 text-zinc-400">
                           At: {new Date(inc.resolved_at).toLocaleString()}
                         </div>
                       )}
-                      <div className="mt-0.5 font-mono text-[10px] text-slate-500">
+                      <div className="mt-0.5 font-mono text-[10px] text-zinc-500">
                         TTD: {formatDuration(inc.time_to_detect_seconds)} • TTR:{" "}
                         {formatDuration(inc.time_to_resolve_seconds)}
                       </div>
                     </td>
 
-                    <td className="max-w-xs px-4 py-3 text-[11px] text-slate-300">
+                    <td className="max-w-xs px-4 py-3 text-[11px] text-zinc-300">
                       {inc.resolution_notes ? (
                         <p className="line-clamp-3">{inc.resolution_notes}</p>
                       ) : (
-                        <span className="text-slate-500">No resolution notes recorded</span>
+                        <span className="text-zinc-500">No resolution notes recorded</span>
                       )}
                     </td>
 
@@ -324,7 +324,7 @@ export function ResolvedIncidentsView({
                           <button
                             type="button"
                             onClick={() => toggleExpand(inc.id)}
-                            className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-300 hover:border-cyan-500/40"
+                            className="inline-flex items-center gap-1 rounded border border-white/[0.14] bg-[#1c1c1f] px-2 py-1 text-[11px] text-zinc-300 hover:border-white/30"
                           >
                             <History className="h-3 w-3" />
                             Tracking ({logs.length})
@@ -339,7 +339,7 @@ export function ResolvedIncidentsView({
                               type="button"
                               disabled={reopeningId === inc.id}
                               onClick={() => handleReopen(inc.id)}
-                              className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
                             >
                               <RotateCcw className="h-3 w-3" />
                               Reopen
@@ -349,7 +349,7 @@ export function ResolvedIncidentsView({
                         {allowStaffActions && (
                           <Link
                             to={`/incidents/${inc.id}`}
-                            className="text-[11px] text-cyan-400 hover:underline"
+                            className="text-[11px] text-zinc-200 hover:underline"
                           >
                             Full Detail →
                           </Link>
@@ -359,14 +359,14 @@ export function ResolvedIncidentsView({
                   </tr>
 
                   {isExpanded && (
-                    <tr className="bg-slate-950/60">
+                    <tr className="bg-[#1c1c1f]/60">
                       <td colSpan={6} className="px-6 py-4">
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-slate-200">
+                          <span className="font-semibold text-zinc-200">
                             Complete Lifecycle Tracking ({reopenLabel(inc.reopen_count)}, resolved{" "}
                             {inc.resolved_count || 1}×)
                           </span>
-                          <span className="text-[11px] text-slate-400">
+                          <span className="text-[11px] text-zinc-400">
                             Detected: {new Date(inc.detected_at).toLocaleString()}
                             {inc.acknowledged_at
                               ? ` • Acknowledged: ${new Date(inc.acknowledged_at).toLocaleString()}`
@@ -376,7 +376,7 @@ export function ResolvedIncidentsView({
                               : ""}
                           </span>
                         </div>
-                        <div className="space-y-2 border-l-2 border-slate-700 pl-4">
+                        <div className="space-y-2 border-l-2 border-white/[0.14] pl-4">
                           {logs.map((entry) => {
                             const isReopen = entry.action === "REOPENED";
                             const reopenNum = entry.details?.reopen_count;
@@ -385,27 +385,27 @@ export function ResolvedIncidentsView({
                                 <span
                                   className={`font-semibold ${
                                     isReopen
-                                      ? "text-amber-300"
+                                      ? "text-emerald-300"
                                       : entry.details?.to === "RESOLVED"
                                         ? "text-emerald-300"
-                                        : "text-slate-200"
+                                        : "text-zinc-200"
                                   }`}
                                 >
                                   {entry.action}
                                   {isReopen && reopenNum ? ` (#${String(reopenNum)})` : ""}
                                 </span>{" "}
-                                <span className="text-slate-400">
+                                <span className="text-zinc-400">
                                   by {entry.actor_username} at{" "}
                                   {new Date(entry.created_at).toLocaleString()}
                                 </span>
-                                <span className="ml-2 font-mono text-[10px] text-slate-500">
+                                <span className="ml-2 font-mono text-[10px] text-zinc-500">
                                   {JSON.stringify(entry.details)}
                                 </span>
                               </div>
                             );
                           })}
                           {logs.length === 0 && (
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-[11px] text-zinc-500">
                               No audit events recorded.
                             </div>
                           )}
@@ -418,9 +418,9 @@ export function ResolvedIncidentsView({
             })}
             {!isLoading && incidents.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
+                <td colSpan={6} className="px-4 py-10 text-center text-zinc-500">
                   No resolved incidents match the current filters.{" "}
-                  <Link to={emptyLinkTo} className="text-cyan-400 hover:underline">
+                  <Link to={emptyLinkTo} className="text-zinc-200 hover:underline">
                     {emptyLinkLabel}
                   </Link>
                   .
