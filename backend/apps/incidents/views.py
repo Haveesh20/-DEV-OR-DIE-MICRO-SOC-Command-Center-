@@ -173,5 +173,7 @@ class IncidentDetailView(generics.RetrieveUpdateAPIView):
         except Exception as exc:
             logger.debug("WebSocket broadcast skipped: %s", exc)
 
+        # Refresh from DB with prefetch_related so newly created audit logs are included
+        incident = self.get_queryset().get(pk=incident.pk)
         detail_serializer = IncidentDetailSerializer(incident)
         return Response(detail_serializer.data, status=status.HTTP_200_OK)

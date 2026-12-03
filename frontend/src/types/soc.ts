@@ -1,10 +1,12 @@
-export type UserRole = "ADMIN" | "ANALYST";
+export type UserRole = "ADMIN" | "ANALYST" | "USER";
 
 export type AttackType = "XSS" | "SQLI" | "PORT_SCAN" | "BRUTE_FORCE" | "ANOMALY_SPIKE";
 
 export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 export type IncidentStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED";
+
+export type LogCondition = "MONITORED" | "OPEN" | "IN_PROGRESS" | "RESOLVED";
 
 export type SimulatorMode = "idle" | "normal" | "spike" | "custom_attack";
 
@@ -15,6 +17,7 @@ export interface User {
   first_name: string;
   last_name: string;
   role: UserRole;
+  system_id?: string;
   is_active: boolean;
   created_at: string;
 }
@@ -38,6 +41,17 @@ export interface CreateUserPayload {
   first_name?: string;
   last_name?: string;
   role: UserRole;
+  system_id?: string;
+}
+
+export interface RegisterPayload {
+  username: string;
+  email: string;
+  password: string;
+  first_name?: string;
+  last_name?: string;
+  role: UserRole;
+  system_id?: string;
 }
 
 export interface GeoLocation {
@@ -61,8 +75,90 @@ export interface AttackLog {
   http_method: string;
   status_code: number;
   geo?: GeoLocation;
+  system_id?: string;
+  owner_username?: string;
   classified: boolean;
   incident_id: string | null;
+}
+
+export interface UserAttackLog extends AttackLog {
+  condition: LogCondition;
+  condition_label: string;
+  incident_status: IncidentStatus | null;
+  incident_title: string | null;
+  assigned_analyst: string | null;
+  resolution_notes: string;
+  resolved_at: string | null;
+  remediation_summary: string | null;
+}
+
+export interface PaginatedUserLogs {
+  count: number;
+  page: number;
+  page_size: number;
+  system_id: string;
+  results: UserAttackLog[];
+}
+
+export interface UserIncidentItem {
+  id: string;
+  title: string;
+  attack_type: AttackType;
+  severity: Severity;
+  status: IncidentStatus;
+  source_ip: string | null;
+  system_id: string;
+  event_count: number;
+  detected_at: string;
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+  assigned_to_username: string | null;
+  resolution_notes: string;
+  remediation: {
+    owasp_category: string;
+    mitre_technique: string;
+    summary: string;
+    immediate_steps: string[];
+  } | null;
+}
+
+export interface UserActivitySummary {
+  username: string;
+  system_id: string;
+  total_logs: number;
+  escalated_logs: number;
+  monitored_logs: number;
+  condition_breakdown: Record<LogCondition, number>;
+  severity_breakdown: Record<Severity, number>;
+  attack_type_breakdown: Record<string, number>;
+  incidents: {
+    total: number;
+    open: number;
+    in_progress: number;
+    resolved: number;
+    active: number;
+    solved_percentage: number;
+    has_incidents: boolean;
+  };
+  latest_incidents: UserIncidentItem[];
+  recent_logs: UserAttackLog[];
+}
+
+export interface ChatbotReply {
+  reply: string;
+  intent: string;
+  metrics: {
+    system_id: string;
+    total_logs: number;
+    monitored_logs: number;
+    escalated_logs: number;
+    incidents_total: number;
+    incidents_open: number;
+    incidents_in_progress: number;
+    incidents_resolved: number;
+    solved_percentage: number;
+  };
+  suggestions: string[];
 }
 
 export interface PaginatedLogs {

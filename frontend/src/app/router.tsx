@@ -9,6 +9,8 @@ import { LiveLogsPage } from "../pages/LiveLogsPage";
 import { LoginPage } from "../pages/LoginPage";
 import { RulesAdminPage } from "../pages/RulesAdminPage";
 import { UnauthorizedPage } from "../pages/UnauthorizedPage";
+import { UserActivityPage } from "../pages/UserActivityPage";
+import { UserChatbotPage } from "../pages/UserChatbotPage";
 import { UsersAdminPage } from "../pages/UsersAdminPage";
 import { useAuth } from "./authContext";
 
@@ -36,6 +38,19 @@ function RequireAdmin({ children }: { children: ReactElement }) {
   return isAdmin ? children : <UnauthorizedPage />;
 }
 
+function RequireStaff({ children }: { children: ReactElement }) {
+  const { isAnalystOrAdmin, isEndUser } = useAuth();
+  if (isEndUser) {
+    return <Navigate to="/my-activity" replace />;
+  }
+  return isAnalystOrAdmin ? children : <UnauthorizedPage />;
+}
+
+function HomePage() {
+  const { isEndUser } = useAuth();
+  return isEndUser ? <Navigate to="/my-activity" replace /> : <DashboardPage />;
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
@@ -49,10 +64,33 @@ export function AppRouter() {
             </RequireAuth>
           }
         >
-          <Route index element={<DashboardPage />} />
-          <Route path="logs" element={<LiveLogsPage />} />
-          <Route path="incidents" element={<IncidentsPage />} />
-          <Route path="incidents/:id" element={<IncidentDetailPage />} />
+          <Route index element={<HomePage />} />
+          <Route
+            path="logs"
+            element={
+              <RequireStaff>
+                <LiveLogsPage />
+              </RequireStaff>
+            }
+          />
+          <Route
+            path="incidents"
+            element={
+              <RequireStaff>
+                <IncidentsPage />
+              </RequireStaff>
+            }
+          />
+          <Route
+            path="incidents/:id"
+            element={
+              <RequireStaff>
+                <IncidentDetailPage />
+              </RequireStaff>
+            }
+          />
+          <Route path="my-activity" element={<UserActivityPage />} />
+          <Route path="my-chat" element={<UserChatbotPage />} />
           <Route
             path="admin/rules"
             element={

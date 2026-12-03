@@ -202,7 +202,7 @@ export function RulesAdminPage() {
             value={threshold}
             onChange={(e) => setThreshold(Number(e.target.value))}
             title="Threshold count"
-            className="w-1/2 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-100"
+            className="w-1/3 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-slate-100"
           />
           <input
             type="number"
@@ -210,7 +210,15 @@ export function RulesAdminPage() {
             value={windowSecs}
             onChange={(e) => setWindowSecs(Number(e.target.value))}
             title="Window (seconds)"
-            className="w-1/2 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-100"
+            className="w-1/3 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-slate-100"
+          />
+          <input
+            type="number"
+            min={10}
+            value={cooldownSecs}
+            onChange={(e) => setCooldownSecs(Number(e.target.value))}
+            title="Cooldown (seconds)"
+            className="w-1/3 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-slate-100"
           />
         </div>
         <button

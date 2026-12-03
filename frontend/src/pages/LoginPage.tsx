@@ -1,28 +1,86 @@
-import { ShieldAlert } from "lucide-react";
+import { ShieldAlert, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../app/authContext";
 import { ApiError } from "../services/api";
+import type { UserRole } from "../types/soc";
+
+type AuthMode = "login" | "register";
+type LoginRoleFilter = "AUTO" | UserRole;
+
+const ROLE_OPTIONS: {
+  value: UserRole;
+  label: string;
+  desc: string;
+  accent: string;
+}[] = [
+  {
+    value: "USER",
+    label: "User",
+    desc: "View my system's logs & chatbot",
+    accent: "border-emerald-500/50 bg-emerald-500/15 text-emerald-300",
+  },
+  {
+    value: "ANALYST",
+    label: "Analyst",
+    desc: "Triage logs & resolve incidents",
+    accent: "border-cyan-500/50 bg-cyan-500/15 text-cyan-300",
+  },
+  {
+    value: "ADMIN",
+    label: "Admin",
+    desc: "Full SOC, rules & RBAC control",
+    accent: "border-amber-500/50 bg-amber-500/15 text-amber-300",
+  },
+];
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from || "/";
+  const from = (location.state as { from?: string } | null)?.from;
 
+  const [mode, setMode] = useState<AuthMode>("login");
+
+  // Login state
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [loginRole, setLoginRole] = useState<LoginRoleFilter>("AUTO");
+
+  // Register state
+  const [regUsername, setRegUsername] = useState("");
+  const [regEmail, setRegEmail] = useState("");
+  const [regFirstName, setRegFirstName] = useState("");
+  const [regLastName, setRegLastName] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+  const [regConfirmPassword, setRegConfirmPassword] = useState("");
+  const [regRole, setRegRole] = useState<UserRole>("USER");
+  const [regSystemId, setRegSystemId] = useState("");
+
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e: FormEvent) => {
+  const navigateForUser = (role: UserRole) => {
+    if (role === "USER") {
+      navigate("/my-activity", { replace: true });
+      return;
+    }
+    const target = from && !from.startsWith("/my-") ? from : "/";
+    navigate(target, { replace: true });
+  };
+
+  const handleLoginSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      await login(username.trim(), password);
-      navigate(from, { replace: true });
+      const signedIn = await login(
+        username.trim(),
+        password,
+        loginRole === "AUTO" ? undefined : loginRole,
+      );
+      navigateForUser(signedIn.role);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -34,15 +92,47 @@ export function LoginPage() {
     }
   };
 
-  const fillDemo = (demoUser: string, demoPass: string) => {
+  const handleRegisterSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (regPassword !== regConfirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const created = await register({
+        username: regUsername.trim(),
+        email: regEmail.trim(),
+        password: regPassword,
+        first_name: regFirstName.trim() || undefined,
+        last_name: regLastName.trim() || undefined,
+        role: regRole,
+        system_id: regRole === "USER" ? regSystemId.trim() || undefined : undefined,
+      });
+      navigateForUser(created.role);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Unable to reach SOC Sentinel backend.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const fillDemo = (demoUser: string, demoPass: string, role: UserRole) => {
+    setMode("login");
     setUsername(demoUser);
     setPassword(demoPass);
+    setLoginRole(role);
     setError(null);
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl">
+    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-8">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl">
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
             <ShieldAlert className="h-6 w-6" />
@@ -53,71 +143,283 @@ export function LoginPage() {
           </div>
         </div>
 
+        {/* Mode Switcher */}
+        <div className="mb-5 grid grid-cols-2 rounded-xl border border-slate-800 bg-slate-950 p-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("login");
+              setError(null);
+            }}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
+              mode === "login"
+                ? "bg-cyan-500/20 text-cyan-300"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <UserCheck className="h-3.5 w-3.5" />
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("register");
+              setError(null);
+            }}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
+              mode === "register"
+                ? "bg-cyan-500/20 text-cyan-300"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            Register
+          </button>
+        </div>
+
         {error && (
-          <div className="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-300">
+          <div className="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="username" className="mb-1.5 block text-xs font-medium text-slate-300">
-              Username or Email
-            </label>
-            <input
-              id="username"
-              type="text"
-              required
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="admin or analyst1@socsentinel.local"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
-            />
-          </div>
+        {mode === "login" ? (
+          <>
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                  Sign In As Role
+                </label>
+                <div className="grid grid-cols-4 gap-1.5 text-xs">
+                  {(["AUTO", "USER", "ANALYST", "ADMIN"] as LoginRoleFilter[]).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setLoginRole(r)}
+                      className={`rounded-lg border px-2 py-1.5 font-medium transition ${
+                        loginRole === r
+                          ? "border-cyan-500/50 bg-cyan-500/20 text-cyan-300"
+                          : "border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      {r === "AUTO" ? "Auto" : r}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          <div>
-            <label htmlFor="password" className="mb-1.5 block text-xs font-medium text-slate-300">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
-            />
-          </div>
+              <div>
+                <label
+                  htmlFor="username"
+                  className="mb-1.5 block text-xs font-medium text-slate-300"
+                >
+                  Username or Email
+                </label>
+                <input
+                  id="username"
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="admin, analyst1, or user1"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50"
-          >
-            {submitting ? "Authenticating..." : "Sign In to SOC"}
-          </button>
-        </form>
+              <div>
+                <label
+                  htmlFor="password"
+                  className="mb-1.5 block text-xs font-medium text-slate-300"
+                >
+                  Password
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
 
-        <div className="mt-6 border-t border-slate-800 pt-4">
-          <div className="mb-2 text-xs font-medium text-slate-400">Demo Seeded Credentials</div>
-          <div className="grid grid-cols-2 gap-2">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50"
+              >
+                {submitting ? "Authenticating..." : "Sign In to SOC Sentinel"}
+              </button>
+            </form>
+
+            <div className="mt-6 border-t border-slate-800 pt-4">
+              <div className="mb-2 text-xs font-medium text-slate-400">
+                Demo Seeded Credentials
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => fillDemo("admin", "Admin@12345", "ADMIN")}
+                  className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/20"
+                >
+                  Fill Admin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fillDemo("analyst1", "Analyst@12345", "ANALYST")}
+                  className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20"
+                >
+                  Fill Analyst
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fillDemo("user1", "User@12345", "USER")}
+                  className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  Fill User
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={handleRegisterSubmit} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Select Account Role
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {ROLE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setRegRole(opt.value)}
+                    className={`rounded-xl border p-2.5 text-left transition ${
+                      regRole === opt.value
+                        ? opt.accent
+                        : "border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-600"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span>{opt.label}</span>
+                      {regRole === opt.value && <ShieldCheck className="h-3.5 w-3.5" />}
+                    </div>
+                    <div className="mt-1 text-[10px] leading-tight opacity-80">{opt.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">Username *</label>
+                <input
+                  type="text"
+                  required
+                  value={regUsername}
+                  onChange={(e) => setRegUsername(e.target.value)}
+                  placeholder="e.g. rohan_s"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">Email *</label>
+                <input
+                  type="email"
+                  required
+                  value={regEmail}
+                  onChange={(e) => setRegEmail(e.target.value)}
+                  placeholder="rohan@company.local"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">First Name</label>
+                <input
+                  type="text"
+                  value={regFirstName}
+                  onChange={(e) => setRegFirstName(e.target.value)}
+                  placeholder="Optional"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">Last Name</label>
+                <input
+                  type="text"
+                  value={regLastName}
+                  onChange={(e) => setRegLastName(e.target.value)}
+                  placeholder="Optional"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {regRole === "USER" && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  System / Host ID
+                </label>
+                <input
+                  type="text"
+                  value={regSystemId}
+                  onChange={(e) => setRegSystemId(e.target.value)}
+                  placeholder={
+                    regUsername.trim()
+                      ? `Defaults to sys-${regUsername.trim().toLowerCase()}`
+                      : "e.g. sys-rohan or WS-ROHAN-01"
+                  }
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Logs captured from this system ID will appear in your personal security portal.
+                </p>
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Password (min 8 chars) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={regPassword}
+                  onChange={(e) => setRegPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Confirm Password *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={regConfirmPassword}
+                  onChange={(e) => setRegConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
             <button
-              type="button"
-              onClick={() => fillDemo("admin", "Admin@12345")}
-              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/20"
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50"
             >
-              Fill Admin
+              {submitting ? "Creating Account..." : `Create ${regRole} Account`}
             </button>
-            <button
-              type="button"
-              onClick={() => fillDemo("analyst1", "Analyst@12345")}
-              className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20"
-            >
-              Fill Analyst
-            </button>
-          </div>
-        </div>
+          </form>
+        )}
       </div>
     </div>
   );

@@ -35,6 +35,29 @@ SEED_USERS = [
         "first_name": "Aria",
         "last_name": "Vance",
         "role": User.Role.ANALYST,
+        "system_id": "",
+        "is_staff": False,
+        "is_superuser": False,
+    },
+    {
+        "username": "user1",
+        "email": "user1@socsentinel.local",
+        "password": "User@12345",
+        "first_name": "Riya",
+        "last_name": "Sharma",
+        "role": User.Role.USER,
+        "system_id": "sys-user1",
+        "is_staff": False,
+        "is_superuser": False,
+    },
+    {
+        "username": "user2",
+        "email": "user2@socsentinel.local",
+        "password": "User@12345",
+        "first_name": "Kabir",
+        "last_name": "Mehta",
+        "role": User.Role.USER,
+        "system_id": "sys-user2",
         "is_staff": False,
         "is_superuser": False,
     },
@@ -178,7 +201,7 @@ SEED_RULES = [
 
 
 class Command(BaseCommand):
-    help = "Seeds default Admin/Analyst users, remediation playbooks, and detection rules."
+    help = "Seeds default Admin/Analyst/User accounts, remediation playbooks, and detection rules."
 
     def handle(self, *args, **options):
         admin_user = None
@@ -190,6 +213,7 @@ class Command(BaseCommand):
                     "first_name": spec["first_name"],
                     "last_name": spec["last_name"],
                     "role": spec["role"],
+                    "system_id": spec.get("system_id", ""),
                     "is_staff": spec["is_staff"],
                     "is_superuser": spec["is_superuser"],
                 },

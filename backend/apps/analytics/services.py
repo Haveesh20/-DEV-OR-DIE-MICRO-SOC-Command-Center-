@@ -7,6 +7,7 @@ from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Q
 
 from apps.detection.choices import AttackType, Severity
 from apps.incidents.models import Incident
+from apps.ingestion.models import AttackLogRecord
 from apps.ingestion.mongo import get_attack_logs_collection
 from apps.ingestion.redis_client import get_redis
 
@@ -67,7 +68,7 @@ def compute_summary_metrics(redis_client=None, mongo_col=None, use_cache: bool =
         col = mongo_col if mongo_col is not None else get_attack_logs_collection()
         total_logs = col.count_documents({})
     except Exception:
-        pass
+        total_logs = AttackLogRecord.objects.count()
 
     summary = {
         "active_incidents": active_count,
@@ -122,23 +123,28 @@ def compute_trends(range_param: str = "1h", mongo_col=None) -> list[dict]:
     try:
         col = mongo_col if mongo_col is not None else get_attack_logs_collection()
         cursor = col.find({"timestamp": {"$gte": start}}, {"timestamp": 1, "attack_type": 1})
-        for doc in cursor:
-            ts = doc.get("timestamp")
-            if not isinstance(ts, datetime):
-                continue
-            if ts.tzinfo is None:
-                ts = ts.replace(tzinfo=timezone.utc)
-            elapsed_mins = max(0.0, (ts - start).total_seconds() / 60.0)
-            idx = min(num_buckets - 1, int(elapsed_mins // bucket_minutes))
-            b_time = start + timedelta(minutes=(idx + 1) * bucket_minutes)
-            label = b_time.strftime(fmt)
-            if label in buckets:
-                at = doc.get("attack_type", "")
-                if at in buckets[label]:
-                    buckets[label][at] += 1
-                buckets[label]["total"] += 1
+        docs = list(cursor)
     except Exception as exc:
-        logger.warning("Failed to compute trends from MongoDB: %s", exc)
+        logger.debug("MongoDB unavailable for trends (%s); using SQL fallback.", exc)
+        docs = list(
+            AttackLogRecord.objects.filter(timestamp__gte=start).values("timestamp", "attack_type")
+        )
+
+    for doc in docs:
+        ts = doc.get("timestamp")
+        if not isinstance(ts, datetime):
+            continue
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        elapsed_mins = max(0.0, (ts - start).total_seconds() / 60.0)
+        idx = min(num_buckets - 1, int(elapsed_mins // bucket_minutes))
+        b_time = start + timedelta(minutes=(idx + 1) * bucket_minutes)
+        label = b_time.strftime(fmt)
+        if label in buckets:
+            at = doc.get("attack_type", "")
+            if at in buckets[label]:
+                buckets[label][at] += 1
+            buckets[label]["total"] += 1
 
     return list(buckets.values())
 
@@ -173,8 +179,33 @@ def compute_top_ips(limit: int = 10, mongo_col=None) -> list[dict]:
             )
         return results
     except Exception as exc:
-        logger.warning("Failed to compute top IPs from MongoDB: %s", exc)
-        return []
+        logger.debug("MongoDB unavailable for top IPs (%s); using SQL fallback.", exc)
+        grouped: dict[str, dict] = {}
+        for rec in AttackLogRecord.objects.order_by("-timestamp")[:500]:
+            ip = rec.source_ip
+            entry = grouped.get(ip)
+            if entry is None:
+                grouped[ip] = {
+                    "source_ip": ip,
+                    "count": 1,
+                    "geo": rec.geo or {},
+                    "attack_types": {rec.attack_type},
+                    "last_seen": rec.timestamp,
+                }
+            else:
+                entry["count"] += 1
+                entry["attack_types"].add(rec.attack_type)
+        sorted_entries = sorted(grouped.values(), key=lambda x: x["count"], reverse=True)[:limit]
+        return [
+            {
+                "source_ip": e["source_ip"],
+                "count": e["count"],
+                "geo": e["geo"],
+                "attack_types": sorted(e["attack_types"]),
+                "last_seen": e["last_seen"].isoformat(),
+            }
+            for e in sorted_entries
+        ]
 
 
 def compute_geo_distribution(mongo_col=None) -> list[dict]:
@@ -214,13 +245,45 @@ def compute_geo_distribution(mongo_col=None) -> list[dict]:
             )
         return results
     except Exception as exc:
-        logger.warning("Failed to compute geo distribution from MongoDB: %s", exc)
-        return []
+        logger.debug("MongoDB unavailable for geo (%s); using SQL fallback.", exc)
+        grouped: dict[tuple, dict] = {}
+        for rec in AttackLogRecord.objects.order_by("-timestamp")[:500]:
+            geo = rec.geo or {}
+            if "lat" not in geo or "lng" not in geo:
+                continue
+            key = (
+                geo.get("country", "Unknown"),
+                geo.get("country_code", "XX"),
+                geo.get("city", "Unknown"),
+                geo["lat"],
+                geo["lng"],
+            )
+            entry = grouped.get(key)
+            if entry is None:
+                grouped[key] = {
+                    "country": key[0],
+                    "country_code": key[1],
+                    "city": key[2],
+                    "lat": key[3],
+                    "lng": key[4],
+                    "count": 1,
+                    "attack_types": {rec.attack_type},
+                }
+            else:
+                entry["count"] += 1
+                entry["attack_types"].add(rec.attack_type)
+        sorted_entries = sorted(grouped.values(), key=lambda x: x["count"], reverse=True)[:50]
+        return [
+            {**e, "attack_types": sorted(e["attack_types"])} for e in sorted_entries
+        ]
 
 
 def compute_analyst_activity() -> list[dict]:
     users = (
-        User.objects.filter(is_active=True)
+        User.objects.filter(
+            is_active=True,
+            role__in=[User.Role.ADMIN, User.Role.ANALYST],
+        )
         .annotate(
             claimed_count=Count("assigned_incidents"),
             in_progress_count=Count(

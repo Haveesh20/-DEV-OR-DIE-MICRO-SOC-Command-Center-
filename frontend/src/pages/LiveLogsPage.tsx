@@ -142,6 +142,7 @@ export function LiveLogsPage() {
             <tr>
               <th className="px-4 py-3">Timestamp</th>
               <th className="px-4 py-3">Source IP</th>
+              <th className="px-4 py-3">System</th>
               <th className="px-4 py-3">Type</th>
               <th className="px-4 py-3">Severity</th>
               <th className="px-4 py-3">Target</th>
@@ -162,6 +163,9 @@ export function LiveLogsPage() {
                       [{log.geo.country_code}]
                     </span>
                   )}
+                </td>
+                <td className="whitespace-nowrap px-4 py-2.5 font-mono text-emerald-300">
+                  {log.system_id || <span className="text-slate-600">—</span>}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2.5 font-medium text-cyan-300">
                   {log.attack_type}
@@ -191,7 +195,7 @@ export function LiveLogsPage() {
             ))}
             {!isLoading && logs.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
                   No logs match the current filters.
                 </td>
               </tr>

@@ -11,6 +11,7 @@ export function UsersAdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("ANALYST");
+  const [systemId, setSystemId] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const loadUsers = useCallback(async () => {
@@ -30,10 +31,17 @@ export function UsersAdminPage() {
     e.preventDefault();
     setError(null);
     try {
-      await api.createUser({ username, email, password, role });
+      await api.createUser({
+        username,
+        email,
+        password,
+        role,
+        system_id: systemId.trim() || undefined,
+      });
       setUsername("");
       setEmail("");
       setPassword("");
+      setSystemId("");
       loadUsers();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to create user.");
@@ -75,7 +83,7 @@ export function UsersAdminPage() {
 
       <form
         onSubmit={handleCreate}
-        className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5 sm:grid-cols-2 lg:grid-cols-5"
+        className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5 sm:grid-cols-2 lg:grid-cols-6"
       >
         <input
           type="text"
@@ -109,7 +117,15 @@ export function UsersAdminPage() {
         >
           <option value="ANALYST">ANALYST</option>
           <option value="ADMIN">ADMIN</option>
+          <option value="USER">USER</option>
         </select>
+        <input
+          type="text"
+          value={systemId}
+          onChange={(e) => setSystemId(e.target.value)}
+          placeholder="System ID (e.g. sys-user1)"
+          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100"
+        />
         <button
           type="submit"
           className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
@@ -125,6 +141,7 @@ export function UsersAdminPage() {
             <tr>
               <th className="px-4 py-3">Username</th>
               <th className="px-4 py-3">Email</th>
+              <th className="px-4 py-3">System ID</th>
               <th className="px-4 py-3">Role</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3 text-right">Actions</th>
@@ -135,6 +152,7 @@ export function UsersAdminPage() {
               <tr key={u.id} className="hover:bg-slate-800/30">
                 <td className="px-4 py-3 font-medium text-slate-100">{u.username}</td>
                 <td className="px-4 py-3 text-slate-400">{u.email}</td>
+                <td className="px-4 py-3 font-mono text-slate-300">{u.system_id || "—"}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <RoleBadge role={u.role} />
@@ -145,6 +163,7 @@ export function UsersAdminPage() {
                     >
                       <option value="ANALYST">ANALYST</option>
                       <option value="ADMIN">ADMIN</option>
+                      <option value="USER">USER</option>
                     </select>
                   </div>
                 </td>

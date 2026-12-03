@@ -1,6 +1,7 @@
 import type {
   AnalystActivity,
   AnalyticsSummary,
+  ChatbotReply,
   CreateRulePayload,
   CreateUserPayload,
   DetectionRule,
@@ -10,12 +11,16 @@ import type {
   IncidentDetail,
   LoginResponse,
   PaginatedLogs,
+  PaginatedUserLogs,
+  RegisterPayload,
   SimulatorMode,
   SimulatorState,
   TopAttackerIP,
   TrendBucket,
   UpdateIncidentPayload,
   User,
+  UserActivitySummary,
+  UserRole,
 } from "../types/soc";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
@@ -104,9 +109,21 @@ async function request<T>(
   const data = text ? JSON.parse(text) : null;
 
   if (!response.ok) {
-    const detail =
-      (data && typeof data === "object" && "detail" in data && String(data.detail)) ||
-      `Request failed with status ${response.status}`;
+    let detail = `Request failed with status ${response.status}`;
+    if (data && typeof data === "object") {
+      if ("detail" in data && data.detail) {
+        detail = String(data.detail);
+      } else {
+        const entries = Object.entries(data as Record<string, unknown>);
+        if (entries.length > 0) {
+          detail = entries
+            .map(([field, msg]) =>
+              Array.isArray(msg) ? `${field}: ${msg.join(", ")}` : `${field}: ${String(msg)}`,
+            )
+            .join(" | ");
+        }
+      }
+    }
     throw new ApiError(response.status, detail, data);
   }
 
@@ -127,12 +144,27 @@ function buildQuery(params: Record<string, string | number | undefined>) {
 export const api = {
   health: () => request<HealthResponse>("/health/", {}, false),
 
-  login: async (username: string, password: string): Promise<LoginResponse> => {
+  login: async (username: string, password: string, role?: UserRole): Promise<LoginResponse> => {
+    const payload: Record<string, string> = { username, password };
+    if (role) payload.role = role;
     const data = await request<LoginResponse>(
       "/auth/login",
       {
         method: "POST",
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify(payload),
+      },
+      false,
+    );
+    setStoredTokens(data.access, data.refresh);
+    return data;
+  },
+
+  register: async (payload: RegisterPayload): Promise<LoginResponse> => {
+    const data = await request<LoginResponse>(
+      "/auth/register",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
       },
       false,
     );
@@ -149,10 +181,33 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  updateUser: (id: string, payload: Partial<Pick<User, "role" | "is_active">>) =>
+  updateUser: (id: string, payload: Partial<Pick<User, "role" | "is_active" | "system_id">>) =>
     request<User>(`/admin/users/${id}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
+    }),
+
+  // User-scoped portal & chatbot
+  getMyLogs: (params: {
+    page?: number;
+    page_size?: number;
+    attack_type?: string;
+    severity?: string;
+    condition?: string;
+    q?: string;
+  }) => request<PaginatedUserLogs>(`/my/logs${buildQuery(params)}`),
+
+  getMySummary: () => request<UserActivitySummary>("/my/summary"),
+
+  askChatbot: (message: string) =>
+    request<ChatbotReply>("/my/chat", {
+      method: "POST",
+      body: JSON.stringify({ message }),
+    }),
+
+  simulateMyActivity: () =>
+    request<{ ingested: number; summary: UserActivitySummary }>("/my/simulate", {
+      method: "POST",
     }),
 
   // Logs

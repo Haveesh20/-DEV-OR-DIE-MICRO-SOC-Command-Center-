@@ -7,7 +7,7 @@ import {
 } from "react";
 
 import { api, clearStoredTokens, getStoredTokens } from "../services/api";
-import type { User } from "../types/soc";
+import type { RegisterPayload, User, UserRole } from "../types/soc";
 import { AuthContext, type AuthContextValue } from "./authContext";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -38,8 +38,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const res = await api.login(username, password);
+  const login = useCallback(async (username: string, password: string, role?: UserRole) => {
+    const res = await api.login(username, password, role);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const res = await api.register(payload);
     setUser(res.user);
     return res.user;
   }, []);
@@ -54,11 +60,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isAuthenticated: Boolean(user),
       isAdmin: user?.role === "ADMIN",
+      isAnalystOrAdmin: user?.role === "ADMIN" || user?.role === "ANALYST",
+      isEndUser: user?.role === "USER",
       isLoading,
       login,
+      register,
       logout,
     }),
-    [user, isLoading, login, logout],
+    [user, isLoading, login, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -3,8 +3,10 @@ import {
   Activity,
   AlertOctagon,
   AlertTriangle,
+  Bot,
   LayoutDashboard,
   LogOut,
+  Monitor,
   Shield,
   Sliders,
   Terminal,
@@ -18,7 +20,7 @@ import { useSOCWebSocket, type WSEnvelope } from "../../services/websocket";
 import type { AnomalySpikeEvent } from "../../types/soc";
 import { RoleBadge } from "./RoleBadge";
 
-const navItems = [
+const staffNavItems = [
   { to: "/", label: "Overview", icon: LayoutDashboard, adminOnly: false },
   { to: "/logs", label: "Live Logs", icon: Terminal, adminOnly: false },
   { to: "/incidents", label: "Incidents", icon: AlertTriangle, adminOnly: false },
@@ -26,9 +28,18 @@ const navItems = [
   { to: "/admin/users", label: "Users & RBAC", icon: Users, adminOnly: true },
 ];
 
+const userNavItems = [
+  { to: "/my-activity", label: "My System Logs", icon: Monitor, adminOnly: false },
+  { to: "/my-chat", label: "Activity Chatbot", icon: Bot, adminOnly: false },
+];
+
 export function AppShell() {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAdmin, isEndUser, logout } = useAuth();
   const [spikeAlert, setSpikeAlert] = useState<AnomalySpikeEvent | null>(null);
+
+  const navItems = isEndUser
+    ? userNavItems
+    : staffNavItems.filter((item) => !item.adminOnly || isAdmin);
 
   const handleGlobalWsEvent = useCallback((msg: WSEnvelope) => {
     if (msg.event === "anomaly.spike") {
@@ -59,28 +70,26 @@ export function AppShell() {
         </div>
 
         <nav className="flex-1 space-y-1 p-3">
-          {navItems
-            .filter((item) => !item.adminOnly || isAdmin)
-            .map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === "/"}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                      isActive
-                        ? "bg-cyan-500/15 text-cyan-300"
-                        : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
-                    }`
-                  }
-                >
-                  <Icon className="h-4 w-4" />
-                  <span>{item.label}</span>
-                </NavLink>
-              );
-            })}
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === "/"}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                    isActive
+                      ? "bg-cyan-500/15 text-cyan-300"
+                      : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
+                  }`
+                }
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
         </nav>
 
         <div className="border-t border-slate-800 p-4">
@@ -88,7 +97,9 @@ export function AppShell() {
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="truncate text-sm font-medium text-slate-200">{user.username}</div>
-                <div className="truncate text-xs text-slate-400">{user.email}</div>
+                <div className="truncate text-xs text-slate-400">
+                  {user.system_id ? `System: ${user.system_id}` : user.email}
+                </div>
               </div>
               <RoleBadge role={user.role} />
             </div>

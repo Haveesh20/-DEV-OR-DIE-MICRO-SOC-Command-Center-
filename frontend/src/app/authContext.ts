@@ -1,13 +1,16 @@
 import { createContext, useContext } from "react";
 
-import type { User } from "../types/soc";
+import type { RegisterPayload, User, UserRole } from "../types/soc";
 
 export interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isAnalystOrAdmin: boolean;
+  isEndUser: boolean;
   isLoading: boolean;
-  login: (username: string, password: string) => Promise<User>;
+  login: (username: string, password: string, role?: UserRole) => Promise<User>;
+  register: (payload: RegisterPayload) => Promise<User>;
   logout: () => void;
 }
 

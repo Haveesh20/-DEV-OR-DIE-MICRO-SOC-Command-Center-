@@ -23,6 +23,14 @@ class Incident(models.Model):
     severity = models.CharField(max_length=16, choices=Severity.choices, default=Severity.MEDIUM)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
     source_ip = models.GenericIPAddressField(null=True, blank=True)
+    system_id = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    affected_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="affected_incidents",
+    )
     rule = models.ForeignKey(
         DetectionRule,
         on_delete=models.SET_NULL,
