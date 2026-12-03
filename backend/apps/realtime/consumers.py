@@ -5,9 +5,15 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.contrib.auth import get_user_model
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.realtime.broadcaster import SOC_GROUP_NAME
+from apps.realtime.broadcaster import SOC_GROUP_NAME, user_group_name
 
 User = get_user_model()
+
+
+def _group_for_user(user) -> str:
+    if user.is_soc_analyst:
+        return SOC_GROUP_NAME
+    return user_group_name(str(user.id))
 
 
 @database_sync_to_async
@@ -28,6 +34,7 @@ class SOCStreamConsumer(AsyncJsonWebsocketConsumer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.user = None
+        self.group_name = None
         self.joined_group = False
 
     async def connect(self):
@@ -41,8 +48,9 @@ class SOCStreamConsumer(AsyncJsonWebsocketConsumer):
                 await self.close(code=4001)
                 return
             self.user = user
+            self.group_name = _group_for_user(user)
             await self.accept()
-            await self.channel_layer.group_add(SOC_GROUP_NAME, self.channel_name)
+            await self.channel_layer.group_add(self.group_name, self.channel_name)
             self.joined_group = True
             await self.send_json({"event": "connection.ready", "data": {"username": user.username}})
         else:
@@ -50,8 +58,8 @@ class SOCStreamConsumer(AsyncJsonWebsocketConsumer):
             await self.accept()
 
     async def disconnect(self, close_code):
-        if self.joined_group:
-            await self.channel_layer.group_discard(SOC_GROUP_NAME, self.channel_name)
+        if self.joined_group and self.group_name:
+            await self.channel_layer.group_discard(self.group_name, self.channel_name)
             self.joined_group = False
 
     async def receive_json(self, content, **kwargs):
@@ -64,7 +72,8 @@ class SOCStreamConsumer(AsyncJsonWebsocketConsumer):
                 await self.close(code=4001)
                 return
             self.user = user
-            await self.channel_layer.group_add(SOC_GROUP_NAME, self.channel_name)
+            self.group_name = _group_for_user(user)
+            await self.channel_layer.group_add(self.group_name, self.channel_name)
             self.joined_group = True
             await self.send_json({"event": "connection.ready", "data": {"username": user.username}})
         elif msg_type == "ping":

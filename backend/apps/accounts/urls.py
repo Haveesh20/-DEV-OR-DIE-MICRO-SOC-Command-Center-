@@ -6,9 +6,11 @@ from .views import (
     AdminUserListCreateView,
     CurrentUserView,
     SOCLoginView,
+    SOCRegisterView,
 )
 
 urlpatterns = [
+    path("auth/register", SOCRegisterView.as_view(), name="auth-register"),
     path("auth/login", SOCLoginView.as_view(), name="auth-login"),
     path("auth/refresh", TokenRefreshView.as_view(), name="auth-refresh"),
     path("auth/me", CurrentUserView.as_view(), name="auth-me"),

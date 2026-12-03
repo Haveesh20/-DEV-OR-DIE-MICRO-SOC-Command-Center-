@@ -31,6 +31,11 @@ BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
 SIMULATOR_API_KEY = os.getenv("SIMULATOR_API_KEY", "dev-simulator-key-change-me")
 DEFAULT_MODE = os.getenv("SIMULATOR_MODE", "normal")
 
+SYSTEM_OWNERS = [
+    ("sys-user1", "user1"),
+    ("sys-user2", "user2"),
+]
+
 
 def load_geo_pool() -> list[dict]:
     with GEO_POOL_PATH.open("r", encoding="utf-8") as fh:
@@ -49,14 +54,26 @@ def pick_attacker(pool: list[dict]) -> tuple[str, dict]:
     return entry["ip"], geo
 
 
-def build_event(attack_type: str, ip: str, geo: dict, port: int | None = None) -> dict:
+def build_event(
+    attack_type: str,
+    ip: str,
+    geo: dict,
+    port: int | None = None,
+    system_owner: tuple[str, str] | None = None,
+) -> dict:
     if attack_type == "XSS":
-        return generate_xss_event(ip, geo)
-    if attack_type == "SQLI":
-        return generate_sqli_event(ip, geo)
-    if attack_type == "PORT_SCAN":
-        return generate_port_scan_event(ip, geo, target_port=port)
-    return generate_brute_force_event(ip, geo)
+        event = generate_xss_event(ip, geo)
+    elif attack_type == "SQLI":
+        event = generate_sqli_event(ip, geo)
+    elif attack_type == "PORT_SCAN":
+        event = generate_port_scan_event(ip, geo, target_port=port)
+    else:
+        event = generate_brute_force_event(ip, geo)
+
+    sys_id, owner_username = system_owner or random.choice(SYSTEM_OWNERS)
+    event["system_id"] = sys_id
+    event["owner_username"] = owner_username
+    return event
 
 
 def fetch_remote_mode(session: requests.Session, headers: dict) -> tuple[str, str | None]:
@@ -107,23 +124,27 @@ def generate_spike_batch(pool: list[dict]) -> list[dict]:
     events: list[dict] = []
     # Coordinated brute-force burst from a single attacker
     bf_ip, bf_geo = pick_attacker(pool)
+    bf_owner = random.choice(SYSTEM_OWNERS)
     for _ in range(6):
-        events.append(generate_brute_force_event(bf_ip, bf_geo))
+        events.append(build_event("BRUTE_FORCE", bf_ip, bf_geo, system_owner=bf_owner))
 
     # Coordinated SQLi burst
     sqli_ip, sqli_geo = pick_attacker(pool)
+    sqli_owner = random.choice(SYSTEM_OWNERS)
     for _ in range(3):
-        events.append(generate_sqli_event(sqli_ip, sqli_geo))
+        events.append(build_event("SQLI", sqli_ip, sqli_geo, system_owner=sqli_owner))
 
     # Rapid port scan sweep across distinct ports
     ps_ip, ps_geo = pick_attacker(pool)
+    ps_owner = random.choice(SYSTEM_OWNERS)
     for port in random.sample(range(20, 1024), 11):
-        events.append(generate_port_scan_event(ps_ip, ps_geo, target_port=port))
+        events.append(build_event("PORT_SCAN", ps_ip, ps_geo, port=port, system_owner=ps_owner))
 
     # Additional XSS probes
     xss_ip, xss_geo = pick_attacker(pool)
+    xss_owner = random.choice(SYSTEM_OWNERS)
     for _ in range(4):
-        events.append(generate_xss_event(xss_ip, xss_geo))
+        events.append(build_event("XSS", xss_ip, xss_geo, system_owner=xss_owner))
 
     return events
 
@@ -131,10 +152,14 @@ def generate_spike_batch(pool: list[dict]) -> list[dict]:
 def generate_custom_batch(pool: list[dict], attack_type: str | None) -> list[dict]:
     chosen = attack_type or "BRUTE_FORCE"
     ip, geo = pick_attacker(pool)
+    owner = random.choice(SYSTEM_OWNERS)
     if chosen == "PORT_SCAN":
-        return [generate_port_scan_event(ip, geo, target_port=p) for p in random.sample(range(20, 1024), 12)]
+        return [
+            build_event("PORT_SCAN", ip, geo, port=p, system_owner=owner)
+            for p in random.sample(range(20, 1024), 12)
+        ]
     count = 6 if chosen == "BRUTE_FORCE" else 4
-    return [build_event(chosen, ip, geo) for _ in range(count)]
+    return [build_event(chosen, ip, geo, system_owner=owner) for _ in range(count)]
 
 
 def run_loop(fixed_mode: str | None = None, once: bool = False) -> None:

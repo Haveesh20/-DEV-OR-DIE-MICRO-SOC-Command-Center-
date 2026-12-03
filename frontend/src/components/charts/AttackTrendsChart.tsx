@@ -1,7 +1,7 @@
 import type { TrendBucket } from "../../types/soc";
 
 const SERIES = [
-  { key: "BRUTE_FORCE" as const, label: "Brute Force", color: "#f59e0b" },
+  { key: "BRUTE_FORCE" as const, label: "Brute Force", color: "#10b981" },
   { key: "SQLI" as const, label: "SQLi", color: "#f43f5e" },
   { key: "XSS" as const, label: "XSS", color: "#38bdf8" },
   { key: "PORT_SCAN" as const, label: "Port Scan", color: "#a855f7" },
@@ -48,14 +48,14 @@ export function AttackTrendsChart({ buckets }: { buckets: TrendBucket[] }) {
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke="#1e293b"
+                stroke="#27272a"
                 strokeDasharray="3 3"
               />
               <text
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-slate-500 text-[10px]"
+                className="fill-zinc-500 text-[10px]"
               >
                 {labelVal}
               </text>
@@ -90,7 +90,7 @@ export function AttackTrendsChart({ buckets }: { buckets: TrendBucket[] }) {
               x={xFor(idx)}
               y={height - 6}
               textAnchor="middle"
-              className="fill-slate-500 text-[10px]"
+              className="fill-zinc-500 text-[10px]"
             >
               {b.bucket}
             </text>

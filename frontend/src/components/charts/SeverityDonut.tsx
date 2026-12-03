@@ -3,7 +3,7 @@ import type { Severity } from "../../types/soc";
 const SEGMENTS: { key: Severity; label: string; color: string }[] = [
   { key: "CRITICAL", label: "Critical", color: "#f43f5e" },
   { key: "HIGH", label: "High", color: "#f97316" },
-  { key: "MEDIUM", label: "Medium", color: "#f59e0b" },
+  { key: "MEDIUM", label: "Medium", color: "#10b981" },
   { key: "LOW", label: "Low", color: "#38bdf8" },
 ];
 

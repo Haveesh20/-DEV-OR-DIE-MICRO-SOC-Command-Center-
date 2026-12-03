@@ -3,6 +3,7 @@ import random
 import uuid
 from datetime import datetime, timezone
 
+from django.contrib.auth import get_user_model
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,6 +16,7 @@ from apps.ingestion.geoip import CURATED_GEO_IP_MAP
 from apps.ingestion.redis_client import get_redis
 from apps.ingestion.tasks import process_single_log_sync
 
+User = get_user_model()
 SIMULATOR_STATE_KEY = "soc:simulator:state"
 
 
@@ -38,10 +40,23 @@ class AdminRuleDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAdmin]
 
 
+def _pick_target_system() -> tuple[str, str]:
+    end_users = list(
+        User.objects.filter(role=User.Role.USER, is_active=True).values_list(
+            "system_id", "username"
+        )
+    )
+    if end_users:
+        sys_id, uname = random.choice(end_users)
+        return sys_id or f"sys-{uname.lower()}", uname
+    return "sys-user1", "user1"
+
+
 def _generate_immediate_burst(attack_type: str | None = None) -> int:
     """Generate and ingest an immediate burst of attack events for live demo responsiveness."""
     ips = list(CURATED_GEO_IP_MAP.items())
     ip, geo = random.choice(ips)
+    system_id, owner_username = _pick_target_system()
     events: list[dict] = []
     now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -60,6 +75,8 @@ def _generate_immediate_burst(attack_type: str | None = None) -> int:
                     "http_method": "POST",
                     "status_code": 400,
                     "geo": geo,
+                    "system_id": system_id,
+                    "owner_username": owner_username,
                 }
             )
     elif attack_type == "XSS":
@@ -77,6 +94,8 @@ def _generate_immediate_burst(attack_type: str | None = None) -> int:
                     "http_method": "POST",
                     "status_code": 403,
                     "geo": geo,
+                    "system_id": system_id,
+                    "owner_username": owner_username,
                 }
             )
     elif attack_type == "PORT_SCAN":
@@ -94,6 +113,8 @@ def _generate_immediate_burst(attack_type: str | None = None) -> int:
                     "http_method": "TCP",
                     "status_code": 0,
                     "geo": geo,
+                    "system_id": system_id,
+                    "owner_username": owner_username,
                 }
             )
     else:
@@ -108,13 +129,16 @@ def _generate_immediate_burst(attack_type: str | None = None) -> int:
                     "target_port": 443,
                     "attack_type": "BRUTE_FORCE",
                     "severity": "MEDIUM",
-                    "payload_snippet": "Failed login attempt for user 'admin'",
+                    "payload_snippet": f"Failed login attempt for user '{owner_username}'",
                     "http_method": "POST",
                     "status_code": 401,
                     "geo": geo,
+                    "system_id": system_id,
+                    "owner_username": owner_username,
                 }
             )
         ip2, geo2 = random.choice(ips)
+        system_id2, owner_username2 = _pick_target_system()
         for _ in range(3):
             events.append(
                 {
@@ -129,6 +153,8 @@ def _generate_immediate_burst(attack_type: str | None = None) -> int:
                     "http_method": "POST",
                     "status_code": 400,
                     "geo": geo2,
+                    "system_id": system_id2,
+                    "owner_username": owner_username2,
                 }
             )
 

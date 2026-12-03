@@ -2,7 +2,7 @@ import type { IncidentStatus } from "../../types/soc";
 
 const STYLES: Record<IncidentStatus, string> = {
   OPEN: "border-rose-500/40 bg-rose-500/15 text-rose-300",
-  IN_PROGRESS: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  IN_PROGRESS: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
   RESOLVED: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
 };
 

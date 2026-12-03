@@ -27,6 +27,7 @@ def test_seed_soc_command_is_idempotent():
 
     assert User.objects.filter(role=User.Role.ADMIN).count() == 1
     assert User.objects.filter(role=User.Role.ANALYST).count() == 2
+    assert User.objects.filter(role=User.Role.USER).count() == 2
     assert RemediationPlaybook.objects.count() == 5
     assert DetectionRule.objects.count() == 4
 
@@ -125,3 +126,97 @@ def test_incident_and_audit_log_creation():
     )
     assert incident.audit_logs.count() == 1
     assert audit.incident == incident
+
+
+@pytest.mark.django_db
+def test_register_for_admin_analyst_and_user_roles():
+    client = APIClient()
+
+    # Register as USER (auto system_id)
+    res_user = client.post(
+        reverse("auth-register"),
+        {
+            "username": "rohan",
+            "email": "rohan@socsentinel.local",
+            "password": "UserPass123!",
+            "role": User.Role.USER,
+        },
+        format="json",
+    )
+    assert res_user.status_code == status.HTTP_201_CREATED
+    assert res_user.data["user"]["role"] == User.Role.USER
+    assert res_user.data["user"]["system_id"] == "sys-rohan"
+    assert "access" in res_user.data
+
+    # Register as ANALYST
+    res_analyst = client.post(
+        reverse("auth-register"),
+        {
+            "username": "new_analyst",
+            "email": "new_analyst@socsentinel.local",
+            "password": "AnalystPass123!",
+            "role": User.Role.ANALYST,
+        },
+        format="json",
+    )
+    assert res_analyst.status_code == status.HTTP_201_CREATED
+    assert res_analyst.data["user"]["role"] == User.Role.ANALYST
+
+    # Register as ADMIN
+    res_admin = client.post(
+        reverse("auth-register"),
+        {
+            "username": "new_admin",
+            "email": "new_admin@socsentinel.local",
+            "password": "AdminPass123!",
+            "role": User.Role.ADMIN,
+        },
+        format="json",
+    )
+    assert res_admin.status_code == status.HTTP_201_CREATED
+    assert res_admin.data["user"]["role"] == User.Role.ADMIN
+
+    # Duplicate username rejected
+    dup = client.post(
+        reverse("auth-register"),
+        {
+            "username": "rohan",
+            "email": "rohan2@socsentinel.local",
+            "password": "UserPass123!",
+            "role": User.Role.USER,
+        },
+        format="json",
+    )
+    assert dup.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
+def test_login_role_check_and_end_user_rbac_isolation():
+    call_command("seed_soc")
+    client = APIClient()
+
+    # Mismatched expected role fails cleanly
+    mismatch = client.post(
+        reverse("auth-login"),
+        {"username": "user1", "password": "User@12345", "role": User.Role.ADMIN},
+        format="json",
+    )
+    assert mismatch.status_code == status.HTTP_401_UNAUTHORIZED
+
+    # Matching role succeeds
+    user_login = client.post(
+        reverse("auth-login"),
+        {"username": "user1", "password": "User@12345", "role": User.Role.USER},
+        format="json",
+    )
+    assert user_login.status_code == status.HTTP_200_OK
+    assert user_login.data["user"]["role"] == User.Role.USER
+
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {user_login.data['access']}")
+
+    # End user cannot access global SOC logs, incidents, analytics, or admin endpoints
+    assert client.get(reverse("logs-list")).status_code == status.HTTP_403_FORBIDDEN
+    assert client.get(reverse("incidents-list")).status_code == status.HTTP_403_FORBIDDEN
+    assert client.get(reverse("analytics-summary")).status_code == status.HTTP_403_FORBIDDEN
+    assert client.get(reverse("admin-users-list")).status_code == status.HTTP_403_FORBIDDEN
+    assert client.get(reverse("admin-rules-list")).status_code == status.HTTP_403_FORBIDDEN

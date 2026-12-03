@@ -68,8 +68,8 @@ export function LiveLogsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-100">Live Attack Log Stream</h1>
-          <p className="text-sm text-slate-400">
+          <h1 className="text-xl font-semibold text-white">Live Attack Log Stream</h1>
+          <p className="text-sm text-zinc-400">
             Real-time MongoDB log tail ({totalCount.toLocaleString()} total events).
           </p>
         </div>
@@ -80,7 +80,7 @@ export function LiveLogsPage() {
           className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition ${
             streaming
               ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-              : "border-slate-700 bg-slate-900 text-slate-300"
+              : "border-white/[0.14] bg-[#1c1c1f] text-zinc-300"
           }`}
         >
           {streaming ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -89,9 +89,9 @@ export function LiveLogsPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-white/[0.14] bg-[#141416] shadow-xl p-3">
         <div className="relative min-w-[220px] flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />
           <input
             type="text"
             value={search}
@@ -100,7 +100,7 @@ export function LiveLogsPage() {
               setSearch(e.target.value);
             }}
             placeholder="Search IP, endpoint, or payload..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pl-9 pr-3 text-xs text-slate-100 outline-none focus:border-cyan-500"
+            className="w-full rounded-lg border border-white/[0.14] bg-[#1c1c1f] py-1.5 pl-9 pr-3 text-xs text-white outline-none focus:border-white/40"
           />
         </div>
 
@@ -110,7 +110,7 @@ export function LiveLogsPage() {
             setPage(1);
             setAttackType(e.target.value);
           }}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200"
+          className="rounded-lg border border-white/[0.14] bg-[#1c1c1f] px-3 py-1.5 text-xs text-zinc-200"
         >
           <option value="">All Attack Types</option>
           <option value="BRUTE_FORCE">Brute Force</option>
@@ -125,7 +125,7 @@ export function LiveLogsPage() {
             setPage(1);
             setSeverity(e.target.value);
           }}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200"
+          className="rounded-lg border border-white/[0.14] bg-[#1c1c1f] px-3 py-1.5 text-xs text-zinc-200"
         >
           <option value="">All Severities</option>
           <option value="CRITICAL">Critical</option>
@@ -136,12 +136,13 @@ export function LiveLogsPage() {
       </div>
 
       {/* Log Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
+      <div className="overflow-x-auto rounded-3xl border border-white/[0.14] bg-[#141416] shadow-xl">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-800 bg-slate-900 text-slate-400">
+          <thead className="border-b border-white/[0.12] bg-[#1c1c1f] text-zinc-400">
             <tr>
               <th className="px-4 py-3">Timestamp</th>
               <th className="px-4 py-3">Source IP</th>
+              <th className="px-4 py-3">System</th>
               <th className="px-4 py-3">Type</th>
               <th className="px-4 py-3">Severity</th>
               <th className="px-4 py-3">Target</th>
@@ -149,49 +150,52 @@ export function LiveLogsPage() {
               <th className="px-4 py-3">Incident</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/70">
+          <tbody className="divide-y divide-white/[0.07]">
             {logs.map((log) => (
-              <tr key={log.id || log.event_id} className="hover:bg-slate-800/30">
-                <td className="whitespace-nowrap px-4 py-2.5 font-mono text-slate-400">
+              <tr key={log.id || log.event_id} className="hover:bg-white/[0.03]">
+                <td className="whitespace-nowrap px-4 py-2.5 font-mono text-zinc-400">
                   {new Date(log.timestamp).toLocaleTimeString()}
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5 font-mono text-slate-200">
+                <td className="whitespace-nowrap px-4 py-2.5 font-mono text-zinc-200">
                   {log.source_ip}
                   {log.geo?.country_code && (
-                    <span className="ml-1.5 text-[10px] text-slate-500">
+                    <span className="ml-1.5 text-[10px] text-zinc-500">
                       [{log.geo.country_code}]
                     </span>
                   )}
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5 font-medium text-cyan-300">
+                <td className="whitespace-nowrap px-4 py-2.5 font-mono text-emerald-300">
+                  {log.system_id || <span className="text-zinc-600">—</span>}
+                </td>
+                <td className="whitespace-nowrap px-4 py-2.5 font-medium text-zinc-200">
                   {log.attack_type}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2.5">
                   <SeverityBadge severity={log.severity} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5 font-mono text-slate-300">
+                <td className="whitespace-nowrap px-4 py-2.5 font-mono text-zinc-300">
                   {log.http_method} {log.target_endpoint}
                 </td>
-                <td className="max-w-xs truncate px-4 py-2.5 font-mono text-slate-400">
+                <td className="max-w-xs truncate px-4 py-2.5 font-mono text-zinc-400">
                   {log.payload_snippet}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2.5">
                   {log.incident_id ? (
                     <Link
                       to={`/incidents/${log.incident_id}`}
-                      className="text-cyan-400 hover:underline"
+                      className="text-zinc-200 hover:underline"
                     >
                       View
                     </Link>
                   ) : (
-                    <span className="text-slate-600">—</span>
+                    <span className="text-zinc-600">—</span>
                   )}
                 </td>
               </tr>
             ))}
             {!isLoading && logs.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={8} className="px-4 py-8 text-center text-zinc-500">
                   No logs match the current filters.
                 </td>
               </tr>
@@ -201,7 +205,7 @@ export function LiveLogsPage() {
       </div>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between text-xs text-slate-400">
+      <div className="flex items-center justify-between text-xs text-zinc-400">
         <span>
           Page {page} of {totalPages}
         </span>
@@ -210,7 +214,7 @@ export function LiveLogsPage() {
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 disabled:opacity-40"
+            className="rounded-lg border border-white/[0.14] px-3 py-1.5 disabled:opacity-40"
           >
             Previous
           </button>
@@ -218,7 +222,7 @@ export function LiveLogsPage() {
             type="button"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => p + 1)}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 disabled:opacity-40"
+            className="rounded-lg border border-white/[0.14] px-3 py-1.5 disabled:opacity-40"
           >
             Next
           </button>
