@@ -1,8 +1,9 @@
-import { ShieldAlert, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
+import { Moon, ShieldAlert, ShieldCheck, Sun, UserCheck, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../app/authContext";
+import { useTheme } from "../app/themeContext";
 import { ApiError } from "../services/api";
 import type { UserRole } from "../types/soc";
 
@@ -37,6 +38,7 @@ const ROLE_OPTIONS: {
 
 export function LoginPage() {
   const { login, register } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
@@ -133,14 +135,25 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#070708] px-4 py-8">
       <div className="w-full max-w-lg rounded-3xl border border-white/[0.06] bg-[#141416] p-8 shadow-2xl">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-            <ShieldAlert className="h-6 w-6" />
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+              <ShieldAlert className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-white">SOC</h1>
+              <p className="text-xs text-zinc-400">Real-Time Security Operations Command Center</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-white">SOC</h1>
-            <p className="text-xs text-zinc-400">Real-Time Security Operations Command Center</p>
-          </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            aria-label="Toggle Light/Dark Mode"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.12] bg-[#1c1c1f] text-zinc-300 transition hover:border-white/25"
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
         </div>
 
         {/* Mode Switcher */}
