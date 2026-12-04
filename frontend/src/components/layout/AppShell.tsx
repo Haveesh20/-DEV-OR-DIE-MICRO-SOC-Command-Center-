@@ -9,8 +9,10 @@ import {
   LayoutDashboard,
   LogOut,
   Monitor,
+  Moon,
   Shield,
   Sliders,
+  Sun,
   Terminal,
   Users,
   X,
@@ -18,6 +20,7 @@ import {
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../app/authContext";
+import { useTheme } from "../../app/themeContext";
 import { useSOCWebSocket, type WSEnvelope } from "../../services/websocket";
 import type { AnomalySpikeEvent } from "../../types/soc";
 import { RoleBadge } from "./RoleBadge";
@@ -45,6 +48,7 @@ const AVATAR_RING: Record<string, string> = {
 
 export function AppShell() {
   const { user, isAdmin, isEndUser, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [spikeAlert, setSpikeAlert] = useState<AnomalySpikeEvent | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -135,6 +139,16 @@ export function AppShell() {
               {wsStatus === "connected" ? "Live" : wsStatus === "connecting" ? "Syncing" : "Offline"}
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            aria-label="Toggle Light/Dark Mode"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.12] bg-[#141416] text-zinc-300 transition hover:border-white/25 hover:text-white"
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
 
           <button
             type="button"
